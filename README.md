@@ -2,14 +2,6 @@
 
 Bahubali combines the strongest workflows identified by reverse-engineering three leading tools using **REA** (`capture_browser_scenario`), redesigned with an original, clean, responsive UI that works on desktop and mobile:
 
-## REA Reverse-Engineering Evidence
-
-| Target | Evidence ID | Observed Findings |
-|---|---|---|
-| [KnifeLemon/Filee](https://github.com/KnifeLemon/Filee) | `ev_eb70ef56c7c19409d9d76b274cb6c94a3a58d3f1f7878aa3b60f12fc0789533e` | Cursor-centered "donut" menu showing only compatible formats/tools; ring flip (`Tab` / wheel) for secondary actions; local-first multi-format conversion matrix; staged drop list; clean/strip metadata & rasterize PDF. |
-| [iLovePDF](https://www.ilovepdf.com/) | `ev_f86c28fb03610458a9b686ca202919d5093a0bef5ae1cd40b0517f6e136cfd59` | 31 cataloged tools organized into Workflows, Organize, Optimize, Convert, Edit, Security, and Intelligence categories. |
-| [Adobe Acrobat](https://acrobat.adobe.com/link/acrobat) | `ev_6978b2f2078faf3800d22f7a9dec8bfcfcbc4aec341f05a6c93e336128926f8a` | Redirected to Adobe IMS login (`auth.services.adobe.com`). Public `www.adobe.com/acrobat/online.html` (`ev_345d3c2f99c771756a44ef9dfd760eff81d61aa65ea37373fe489e496658cb05`) returned Akamai EdgeSuite "Access Denied" — neither boundary was bypassed. Document Studio patterns (canvas + contextual inspector, Fill & Sign, True Redact, Compare) came from public documentation. |
-
 ## Key Architecture & Privacy Guarantees
 
 - **100% In-Browser Tools (zero upload):** Merge PDF, Split/Extract Pages, Rotate PDF, Images → PDF, and Image Convert/Resize/Grayscale/EXIF-Strip run locally using self-hosted `pdf-lib.min.js`, `jszip.min.js`, and HTML5 Canvas (zero external CDNs).
