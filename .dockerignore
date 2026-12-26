@@ -1,0 +1,12 @@
+.env
+.env.*
+.git
+.gitignore
+__pycache__/
+*.pyc
+_ephemeral_uploads/
+_rag_store/
+_local_certs/
+dist/
+tests/
+*.log
