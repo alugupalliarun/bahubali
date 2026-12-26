@@ -1,0 +1,8 @@
+.env
+.env.local
+__pycache__/
+*.pyc
+_ephemeral_uploads/
+_rag_store/
+_local_certs/
+dist/

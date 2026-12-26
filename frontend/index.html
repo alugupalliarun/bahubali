@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Bahubali – All in One PDF — privacy-first hybrid PDF studio, universal format converter, true content redaction, and offline neural OCR." />
+  <title>Bahubali — All in One PDF</title>
+  <link rel="icon" href="/static/assets/favicon.png?v=2" type="image/png" />
+  <link rel="stylesheet" href="/static/styles.css?v=45" />
+</head>
+<body>
+  <!-- Sticky Top Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" id="btnHome" aria-label="Bahubali Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/static/assets/bahubali-mark.png?v=2" alt="" width="34" height="34" class="brand-logo-img" />
+        </span>
+        <span class="brand-name">Bahubali</span>
+      </button>
+
+      <div class="search-wrap" role="search">
+        <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4" stroke-linecap="round"/></svg>
+        <input id="toolSearch" type="search" placeholder="Search tools..." autocomplete="off" />
+        <kbd class="search-kbd">/</kbd>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="pill-btn" id="btnAllToolsMenu" aria-expanded="false" aria-controls="megaMenu">
+          <span>All Tools ▾</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnTheme" title="Toggle light / dark theme" aria-label="Toggle theme">
+          <svg id="themeIconMoon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+        </button>
+      </div>
+    </div>
+    <!-- 7-Column All PDF Tools Mega Menu -->
+    <div id="megaMenu" class="mega-menu hidden" role="menu" aria-label="All PDF tools">
+      <div id="megaMenuInner" class="mega-menu-inner"></div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main id="appMain" class="container">
+    <!-- HOME VIEW -->
+    <section id="viewHome">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1 class="hero-display">
+            Edit, convert, and protect every file.
+          </h1>
+          <p class="hero-sub">Bahubali – All in One PDF · 78 working PDF, image, text, and developer tools in one quiet workspace.</p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-primary btn-md" id="btnHeroStart">Choose Files</button>
+            <button type="button" class="btn btn-ghost btn-md" id="btnOpenWorkflowQuick">Workflows</button>
+          </div>
+        </div>
+
+        <div class="universal-drop" id="universalDrop" tabindex="0" role="button" aria-label="Drop files">
+          <input type="file" id="universalFileInput" multiple class="sr-only" />
+          <div class="udrop-ring" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="46" height="46" fill="none">
+              <rect x="10" y="10" width="44" height="44" rx="14" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 5" opacity="0.55"/>
+              <path d="M32 42V22m0 0-8 8m8-8 8 8" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="udrop-title">Drop files anywhere</div>
+          <div class="udrop-meta">Opens quick actions at your cursor</div>
+          <div class="udrop-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPickUniversal">Browse files</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Featured Bento Row -->
+      <section class="bento-spotlight" id="bentoSpotlight" aria-label="Popular tools"></section>
+
+      <!-- Staged Files Bar (Filee-inspired Home List) -->
+      <div id="stagedBar" class="staged-bar hidden">
+        <div class="staged-header">
+          <div>
+            <strong>Staged Files</strong>
+            <span id="stagedCount" class="muted"></span>
+          </div>
+          <div class="staged-btns">
+            <button type="button" class="btn btn-primary btn-sm" id="btnDonutFromStaged">Open Radial Menu</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnClearStaged">Clear</button>
+          </div>
+        </div>
+        <div id="stagedList" class="staged-list"></div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <nav class="cat-tabs" id="catTabs" aria-label="Tool categories"></nav>
+
+      <!-- Tools Grid -->
+      <div id="toolsGrid" class="tools-grid"></div>
+
+      <!-- Recent Session Results -->
+      <section id="recentSection" class="recent-section hidden">
+        <div class="section-head">
+          <h2>Recent Outputs (This Session)</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearRecent">Clear list</button>
+        </div>
+        <div id="recentList" class="recent-list"></div>
+      </section>
+    </section>
+
+    <!-- ACTIVE TOOL / STUDIO VIEW -->
+    <section id="viewTool" class="hidden">
+      <div class="tool-topbar">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnBackHome">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4 6 10l6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          All Tools
+        </button>
+        <div class="tool-heading">
+          <h2 id="activeToolTitle">Tool</h2>
+          <span id="activeToolBadge" class="badge"></span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnToolDonut" title="Switch tool with Radial Menu">Switch Format</button>
+      </div>
+      <p id="activeToolDesc" class="tool-desc"></p>
+      <div id="toolWorkspace" class="tool-workspace"></div>
+    </section>
+  </main>
+
+  <!-- Global Drag Overlay -->
+  <div id="globalDragOverlay" class="drag-overlay hidden" aria-hidden="true">
+    <div class="drag-overlay-card">
+      <div class="udrop-title">Drop files to open the Radial Quick-Menu</div>
+      <div class="udrop-meta">Compatible actions &amp; formats appear around your cursor. Press <kbd>Tab</kbd> or scroll for next.</div>
+    </div>
+  </div>
+
+  <!-- Filee-Inspired Radial Quick-Action Donut Menu -->
+  <div id="donutBackdrop" class="donut-backdrop hidden" role="dialog" aria-modal="true" aria-label="Radial Quick-Action Menu">
+    <div id="donutContainer" class="donut-container">
+      <svg id="donutSvg" class="donut-svg" viewBox="0 0 360 360" width="360" height="360"></svg>
+      <div class="donut-center">
+        <div id="donutFileLabel" class="donut-file">file.pdf</div>
+        <div id="donutRingLabel" class="donut-ring-label">Ring 1 / 2</div>
+        <button type="button" class="donut-flip-btn" id="btnDonutFlip" title="Next (Tab or scroll)">Next →</button>
+        <button type="button" class="donut-close-btn" id="btnDonutClose" aria-label="Close menu">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span class="footer-brand"><img src="/static/assets/bahubali-mark.png?v=2" alt="" width="24" height="24" class="brand-logo-img footer-logo-img" /><strong>Bahubali</strong> · “Bahubali – All in One PDF”</span>
+      <span class="muted">Uploaded files auto-delete within 1 hour · Max 50 MB / file</span>
+    </div>
+  </footer>
+
+  <!-- Self-hosted offline browser engines (zero CDN leakage) -->
+  <script src="/static/vendor/pdf-lib.min.js"></script>
+  <script src="/static/vendor/jszip.min.js"></script>
+  <!-- App modules -->
+  <script src="/static/js/icons.js?v=18"></script>
+  <script src="/static/js/tools-catalog.js?v=19"></script>
+  <script src="/static/js/api.js?v=18"></script>
+  <script src="/static/js/browser-ops.js?v=17"></script>
+  <script src="/static/js/donut.js?v=17"></script>
+  <script src="/static/js/wordcraft-addon.js?v=1"></script>
+  <script src="/static/js/book-maker.js?v=1"></script>
+  <script src="/static/js/resume-studio.js?v=3"></script>
+  <script src="/static/js/editors.js?v=33"></script>
+  <script src="/static/js/extras-ui.js?v=17"></script>
+  <script src="/static/js/jellykit-suite.js?v=22"></script>
+  <script src="/static/js/app.js?v=23"></script>
+  <script src="/static/js/rag-widget.js?v=6"></script>
+</body>
+</html>
