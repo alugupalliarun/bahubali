@@ -1,7 +1,7 @@
 """End-to-end backend verification for Bahubali RAG Question Assistant.
 
 Tests everything testable WITHOUT a live external API key:
-1. Help corpus extraction (77 tools) + SQLite index + SHA-256 hash idempotency & auto re-index.
+1. Help corpus extraction (dynamic count from tools-catalog.js) + SQLite index + SHA-256 hash idempotency & auto re-index.
 2. PDF extraction with page numbers + offline RapidOCR ONNX on scanned page 3 ('ORBIT-7429').
 3. Chunking, SQLite float32 vector storage, and hybrid retrieval accuracy across 20 questions.
 4. Session isolation & immediate DELETE cleanup.
@@ -13,6 +13,7 @@ Tests everything testable WITHOUT a live external API key:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -42,9 +43,11 @@ def main() -> int:
             print(f"  [FAIL] {name}" + (f" — {detail}" if detail else ""))
 
     print("=== 1) Help Corpus & Auto Hash Re-index ===")
+    cat_txt = (ROOT / "frontend" / "js" / "tools-catalog.js").read_text(encoding="utf-8")
+    expected_tools = len(re.findall(r'\{\s*id:\s*"([^"]+)",\s*title:', cat_txt))
     docs, h1 = rag_engine.build_help_corpus()
     tool_docs = [d for d in docs if d["section"].startswith("Tool:")]
-    check("77 tools parsed from tools-catalog.js", len(tool_docs) == 77, f"got {len(tool_docs)}")
+    check(f"{expected_tools} tools parsed from tools-catalog.js", len(tool_docs) == expected_tools and expected_tools > 0, f"got {len(tool_docs)}, expected {expected_tools}")
     idx1 = rag_engine.ensure_help_indexed(force=True)
     check("Help force index succeeded", idx1["reindexed"] is True and idx1["chunks"] == len(docs), f"{idx1['chunks']} chunks, backend={idx1['embed_backend']}")
     idx2 = rag_engine.ensure_help_indexed(force=False)

@@ -9,8 +9,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-import pymupdf
-
 from backend.ocr_engine import find_pii_matches
 
 _STOPWORDS = {

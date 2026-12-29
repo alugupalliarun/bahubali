@@ -1078,7 +1078,6 @@ window.ResumeStudio = {
       }
     };
     ws.querySelector("#rsAiFullBtn")?.addEventListener("click", runGeminiFullAts);
-    const _origRenderPvScore = renderPreview;
     sheet.addEventListener("input", () => setTimeout(updateLocalAtsBadge, 80));
     edPane.addEventListener("input", () => setTimeout(updateLocalAtsBadge, 80));
     updateLocalAtsBadge();

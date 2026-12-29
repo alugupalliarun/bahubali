@@ -3355,6 +3355,22 @@ a.btn-primary:hover {
   grid-template-columns: 1fr !important;
 }
 
+.sejda-layout.is-full-canvas .sejda-canvas-wrap {
+  padding: 16px;
+}
+
+.sejda-layout.is-full-canvas .page-stage {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.sejda-layout.is-full-canvas .page-stage > img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 .sejda-canvas-wrap {
   min-height: 520px;
 }

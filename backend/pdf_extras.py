@@ -890,30 +890,3 @@ def excel_to_word(src_path: Path, out_path: Path) -> dict[str, Any]:
                 tbl.cell(ri, ci).text = str(r[ci]) if ci < len(r) else ""
     dd.save(str(out_path))
     return {"sheets": len(sheets)}
-
-
-def generate_resume_pdf(data: dict[str, Any], out_path: Path) -> dict[str, Any]:
-    """Generate a clean ATS-friendly Resume/CV PDF from structured inputs."""
-    from backend.convert_engine import _render_html_to_pdf
-
-    name = _html.escape(str(data.get("name", "Your Name")))
-    role = _html.escape(str(data.get("role", "Job Title")))
-    contact = _html.escape(str(data.get("contact", "email@example.com | +1 555-0100 | City")))
-    summary = _html.escape(str(data.get("summary", ""))).replace("\n", "<br>")
-    exp = _html.escape(str(data.get("experience", ""))).replace("\n", "<br>")
-    edu = _html.escape(str(data.get("education", ""))).replace("\n", "<br>")
-    skills = _html.escape(str(data.get("skills", ""))).replace("\n", ", ")
-
-    body = f"""
-    <div style="border-bottom:2pt solid #4F46E5;padding-bottom:8pt;margin-bottom:12pt;">
-      <h1 style="margin:0;border:none;font-size:22pt;color:#0F172A;">{name}</h1>
-      <div style="font-size:12pt;color:#4F46E5;font-weight:bold;margin:2pt 0;">{role}</div>
-      <div style="font-size:9.5pt;color:#475569;">{contact}</div>
-    </div>
-    {f'<h2>Summary</h2><p>{summary}</p>' if summary else ''}
-    {f'<h2>Experience</h2><p>{exp}</p>' if exp else ''}
-    {f'<h2>Education</h2><p>{edu}</p>' if edu else ''}
-    {f'<h2>Skills</h2><p>{skills}</p>' if skills else ''}
-    """
-    _render_html_to_pdf(body, out_path)
-    return {"name": name, "role": role}

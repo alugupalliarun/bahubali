@@ -6,7 +6,6 @@ import base64
 import difflib
 import io
 import re
-import zipfile
 from pathlib import Path
 from typing import Any
 

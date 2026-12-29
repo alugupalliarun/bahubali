@@ -428,7 +428,7 @@ window.Studios = {
     let pendingImgDataUrl = null;
     let sejdaZoom = 100;
     let showThumbs = false;
-    let showInspector = true;
+    let showInspector = false;
     let showFindBar = false;
 
     const updateApplyBadge = () => {
@@ -542,8 +542,7 @@ window.Studios = {
         <div class="sejda-float-utils">
           <button type="button" class="sejda-util-btn" id="sjToggleThumbs" title="Toggle page thumbnails">▦</button>
           <button type="button" class="sejda-util-btn active" id="sjToggleAnnots" title="Show / hide overlay annotations">👁</button>
-          <button type="button" class="sejda-util-btn active" id="sjToggleInsp" title="Toggle inspector &amp; edits queue">≡</button>
-          <button type="button" class="sejda-util-btn" id="sjInsertPageQuick" title="Organize / insert blank page">＋</button>
+          <button type="button" class="sejda-util-btn" id="sjToggleInsp" title="Toggle inspector &amp; edits queue">≡</button>
         </div>
       </div>
       <div id="sjAllPagesScroll" class="sj-all-pages hidden" aria-label="All PDF pages continuous scroll"></div>
@@ -577,15 +576,14 @@ window.Studios = {
           </span>
         </div>
         <div id="kfScanBanner" class="error-card hidden" style="margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
-        <div class="studio-layout sejda-layout" id="kfLayoutGrid">
+        <div class="studio-layout sejda-layout is-full-canvas" id="kfLayoutGrid">
           <div class="studio-canvas-wrap sejda-canvas-wrap">
             <div class="page-stage" id="kfStage">
               <img id="kfImg" src="/api/pdf/page/${session.job_id}/${curPage}?dpi=150" alt="Page ${curPage}" />
               <div id="kfSpanLayer" class="kf-span-layer show-guides"></div>
             </div>
-            <button type="button" class="sejda-insert-here" id="sjInsertHereKf" title="Insert or reorder pages in Organize PDF">＋ Insert page here</button>
           </div>
-          <aside class="studio-inspector" id="kfInspectorPane">
+          <aside class="studio-inspector hidden" id="kfInspectorPane">
             <h4>Edit Selected Text</h4>
             <div id="kfEditorBox" class="muted" style="font-size:.82rem;">Click any text directly on the page to place a blinking cursor and type in place. <kbd>Enter</kbd> = new line, <kbd>Tab</kbd> = next block, <kbd>Ctrl+Z/Y</kbd> = undo/redo, <kbd>Esc</kbd> = revert.</div>
             <div id="kfWarningsBox"></div>
@@ -1512,7 +1510,13 @@ window.Studios = {
     const guessCssFont = (fontName, textSample = "", autoCss = "") => {
       const t = String(textSample || "");
       // Auto-recognize Indian, CJK, Thai, RTL, Cyrillic & Greek scripts immediately while typing
-      if (/[\u0900-\u0DFF]/.test(t)) return "'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0900-\u097F]/.test(t)) return "'Noto Sans Devanagari (Hindi)', 'Noto Sans Devanagari', 'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0C00-\u0C7F]/.test(t)) return "'Noto Sans Telugu', 'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0B80-\u0BFF]/.test(t)) return "'Noto Sans Tamil', 'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0C80-\u0CFF]/.test(t)) return "'Noto Sans Kannada', 'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0D00-\u0D7F]/.test(t)) return "'Noto Sans Malayalam', 'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0980-\u09FF]/.test(t)) return "'Noto Sans Bengali', 'Nirmala UI', 'Noto Sans', sans-serif";
+      if (/[\u0A00-\u0DFF]/.test(t)) return "'Nirmala UI', 'Noto Sans', sans-serif";
       if (/[\u0E00-\u0E7F]/.test(t)) return "'Leelawadee UI', sans-serif";
       if (/[\uAC00-\uD7AF]/.test(t)) return "'Malgun Gothic', sans-serif";
       if (/[\u3040-\u30FF]/.test(t)) return "'Yu Gothic', 'MS Gothic', sans-serif";
@@ -1982,12 +1986,6 @@ window.Studios = {
           }
 
           app.renderServerResult(status, res, "Edited PDF");
-          if (res.job_id) {
-            const pv = document.createElement("div");
-            pv.style.cssText = "margin-top:14px;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--surface-2);text-align:center;";
-            pv.innerHTML = `<div class="muted" style="font-size:.8rem;font-weight:600;margin-bottom:8px;">Preview of Saved Page ${curPage} (actual output PDF)</div><img src="/api/pdf/page/${res.job_id}/${curPage}?dpi=130" style="max-width:100%;box-shadow:var(--shadow-md);background:#fff;border-radius:4px;" alt="Saved PDF preview" />`;
-            status.appendChild(pv);
-          }
           status.scrollIntoView({ behavior: "smooth", block: "nearest" });
           app.addRecent(res.filename, "Edit PDF", res.size_bytes, res.download_url, res.job_id, false);
           return;
@@ -2440,7 +2438,6 @@ window.Studios = {
       e.currentTarget.classList.toggle("active", hidden);
       app.toast(hidden ? "Annotations shown." : "Annotations hidden.", "info");
     });
-    root.querySelector("#sjInsertHereKf")?.addEventListener("click", () => app.openTool("organize", [file]));
 
     root.querySelector("#sjUndoTop")?.addEventListener("click", () => {
       if (activeTab === "sign") { if (ops.length) { undone.push(ops.pop()); redrawSvg(); } }
@@ -2472,8 +2469,8 @@ window.Studios = {
       const grid = root.querySelector("#kfLayoutGrid");
       if (pane) pane.classList.toggle("hidden", !showInspector);
       if (grid) grid.classList.toggle("is-full-canvas", !showInspector);
+      if (kfCache[curPage]) requestAnimationFrame(() => renderKfOverlay(false));
     });
-    root.querySelector("#sjInsertPageQuick")?.addEventListener("click", () => app.openTool("organize", [file]));
 
     // Find & Replace across current page's real content-stream spans
     root.querySelector("#sjFindBtn")?.addEventListener("click", () => {
@@ -2511,8 +2508,6 @@ window.Studios = {
       msg.textContent = count ? `Replaced in ${count} line(s) — auto-checked & synced` : `No match for "${needle}" on page ${curPage}.`;
     });
 
-    // Update Apply badge whenever edit list updates
-    const _origRenderKfList = renderKfEditList;
     // Wrap edit list badge sync via mutation observer on #kfTotalEditCount
     const totCountEl = root.querySelector("#kfTotalEditCount");
     if (totCountEl && window.MutationObserver) {

@@ -17,7 +17,7 @@ import pymupdf
 import pymupdf4llm
 from bs4 import BeautifulSoup
 from docx import Document as DocxDocument
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageOps
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN

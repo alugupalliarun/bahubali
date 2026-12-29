@@ -1,5 +1,5 @@
-"""Font registry for Bahubali: combines locally bundled Google Fonts + installed Windows system fonts
-so BOTH the live Word-style browser editor AND PyMuPDF PDF export render exact matching fonts."""
+"""Font registry for Bahubali: combines locally bundled Google Fonts + installed Windows & Linux system fonts
+so BOTH the live browser editor AND PyMuPDF PDF export render matching fonts across Windows and Render/Linux."""
 
 from __future__ import annotations
 
@@ -10,6 +10,33 @@ from backend.config import FRONTEND_DIR
 
 BUNDLED_FONTS_DIR = FRONTEND_DIR / "fonts"
 WIN_FONTS_DIR = Path("C:/Windows/Fonts")
+LINUX_FONT_DIRS = (
+    Path("/usr/share/fonts"),
+    Path("/usr/local/share/fonts"),
+)
+
+# Lazily populated index: lowercase filename -> Path (covers nested Linux /usr/share/fonts/* subdirs)
+_SYSTEM_FONT_INDEX: dict[str, Path] | None = None
+
+
+def _get_system_font_index() -> dict[str, Path]:
+    global _SYSTEM_FONT_INDEX
+    if _SYSTEM_FONT_INDEX is not None:
+        return _SYSTEM_FONT_INDEX
+    idx: dict[str, Path] = {}
+    for root in (WIN_FONTS_DIR, *LINUX_FONT_DIRS):
+        if not root.exists():
+            continue
+        if root == WIN_FONTS_DIR:
+            for p in root.iterdir():
+                if p.is_file() and p.suffix.lower() in (".ttf", ".otf", ".ttc"):
+                    idx.setdefault(p.name.lower(), p)
+        else:
+            for p in root.rglob("*"):
+                if p.is_file() and p.suffix.lower() in (".ttf", ".otf", ".ttc"):
+                    idx.setdefault(p.name.lower(), p)
+    _SYSTEM_FONT_INDEX = idx
+    return idx
 
 # key -> (display_name, category, regular_candidates, bold_candidates, italic_candidates, bold_italic_candidates)
 _FONT_DEFS: list[tuple[str, str, str, list[str], list[str], list[str], list[str]]] = [
@@ -27,8 +54,8 @@ _FONT_DEFS: list[tuple[str, str, str, list[str], list[str], list[str], list[str]
     ("jetbrains", "JetBrains Mono", "Mono", ["JetBrainsMono-Regular.ttf"], [], [], []),
     ("sourcecode", "Source Code Pro", "Mono", ["SourceCodePro-Regular.ttf"], [], [], []),
 
-    # Installed Windows classic Office/PDF fonts
-    ("arial", "Arial", "Sans", ["arial.ttf"], ["arialbd.ttf"], ["ariali.ttf"], ["arialbi.ttf"]),
+    # Installed classic Office/PDF fonts (Windows primary -> Linux Liberation/DejaVu/Noto fallbacks)
+    ("arial", "Arial", "Sans", ["arial.ttf", "LiberationSans-Regular.ttf"], ["arialbd.ttf", "LiberationSans-Bold.ttf"], ["ariali.ttf", "LiberationSans-Italic.ttf"], ["arialbi.ttf", "LiberationSans-BoldItalic.ttf"]),
     ("calibri", "Calibri", "Sans", ["calibri.ttf"], ["calibrib.ttf"], ["calibrii.ttf"], ["calibriz.ttf"]),
     ("segoe", "Segoe UI", "Sans", ["segoeui.ttf"], ["segoeuib.ttf"], ["segoeuii.ttf"], ["segoeuiz.ttf"]),
     ("verdana", "Verdana", "Sans", ["verdana.ttf"], ["verdanab.ttf"], ["verdanai.ttf"], ["verdanaz.ttf"]),
@@ -40,14 +67,14 @@ _FONT_DEFS: list[tuple[str, str, str, list[str], list[str], list[str], list[str]
     ("gill", "Gill Sans", "Sans", ["GIL_____.TTF"], ["GILB____.TTF"], ["GILI____.TTF"], ["GILBI___.TTF"]),
     ("garamond", "Garamond", "Serif", ["GARA.TTF"], ["GARABD.TTF"], ["GARAIT.TTF"], []),
     ("georgia", "Georgia", "Serif", ["georgia.ttf"], ["georgiab.ttf"], ["georgiai.ttf"], ["georgiaz.ttf"]),
-    ("times", "Times New Roman", "Serif", ["times.ttf"], ["timesbd.ttf"], ["timesi.ttf"], ["timesbi.ttf"]),
+    ("times", "Times New Roman", "Serif", ["times.ttf", "LiberationSerif-Regular.ttf"], ["timesbd.ttf", "LiberationSerif-Bold.ttf"], ["timesi.ttf", "LiberationSerif-Italic.ttf"], ["timesbi.ttf", "LiberationSerif-BoldItalic.ttf"]),
     ("cambria", "Cambria", "Serif", ["cambria.ttc", "cambriab.ttf"], ["cambriab.ttf"], ["cambriai.ttf"], ["cambriaz.ttf"]),
     ("palatino", "Palatino Linotype", "Serif", ["pala.ttf"], ["palab.ttf"], ["palai.ttf"], ["palabi.ttf"]),
     ("bookman", "Bookman Old Style", "Serif", ["BOOKOS.TTF"], ["BOOKOSB.TTF"], ["BOOKOSI.TTF"], ["BOOKOSBI.TTF"]),
     ("baskerville", "Baskerville", "Serif", ["BASKVILL.TTF"], [], [], []),
     ("constantia", "Constantia", "Serif", ["constan.ttf"], ["constanb.ttf"], ["constani.ttf"], ["constanz.ttf"]),
     ("rockwell", "Rockwell", "Serif", ["ROCK.TTF"], ["ROCKB.TTF"], ["ROCKI.TTF"], ["ROCKBI.TTF"]),
-    ("courier", "Courier New", "Mono", ["cour.ttf"], ["courbd.ttf"], ["couri.ttf"], ["courbi.ttf"]),
+    ("courier", "Courier New", "Mono", ["cour.ttf", "LiberationMono-Regular.ttf"], ["courbd.ttf", "LiberationMono-Bold.ttf"], ["couri.ttf", "LiberationMono-Italic.ttf"], ["courbi.ttf", "LiberationMono-BoldItalic.ttf"]),
     ("consolas", "Consolas", "Mono", ["consola.ttf"], ["consolab.ttf"], ["consolai.ttf"], ["consolaz.ttf"]),
     ("lucida", "Lucida Console", "Mono", ["lucon.ttf"], [], [], []),
     ("impact", "Impact", "Display", ["impact.ttf"], [], [], []),
@@ -55,15 +82,36 @@ _FONT_DEFS: list[tuple[str, str, str, list[str], list[str], list[str], list[str]
     ("gabriola", "Gabriola", "Script", ["Gabriola.ttf"], [], [], []),
     ("segoeprint", "Segoe Print", "Script", ["segoepr.ttf"], ["segoeprb.ttf"], [], []),
 
-    # Multilingual / Global Script Fonts (Indian, East Asian, Thai, RTL, Cyrillic, Greek)
-    ("nirmala", "Nirmala UI (Telugu/Hindi/Tamil/Kannada/Malayalam/Bengali/Gujarati/Punjabi)", "Multilingual", ["Nirmala.ttc", "Nirmala.ttf"], ["NirmalaB.ttf", "Nirmala.ttc"], [], []),
-    ("leelawadee", "Leelawadee UI (Thai)", "Multilingual", ["LeelawUI.ttf"], ["LeelaUIb.ttf", "LeelawUI.ttf"], [], []),
+    # Linux open-source system fonts (fonts-liberation, fonts-dejavu-core, fonts-noto-core)
+    ("liberation_sans", "Liberation Sans", "Sans", ["LiberationSans-Regular.ttf"], ["LiberationSans-Bold.ttf"], ["LiberationSans-Italic.ttf"], ["LiberationSans-BoldItalic.ttf"]),
+    ("liberation_serif", "Liberation Serif", "Serif", ["LiberationSerif-Regular.ttf"], ["LiberationSerif-Bold.ttf"], ["LiberationSerif-Italic.ttf"], ["LiberationSerif-BoldItalic.ttf"]),
+    ("liberation_mono", "Liberation Mono", "Mono", ["LiberationMono-Regular.ttf"], ["LiberationMono-Bold.ttf"], ["LiberationMono-Italic.ttf"], ["LiberationMono-BoldItalic.ttf"]),
+    ("dejavu_sans", "DejaVu Sans", "Sans", ["DejaVuSans.ttf"], ["DejaVuSans-Bold.ttf"], [], []),
+    ("dejavu_serif", "DejaVu Serif", "Serif", ["DejaVuSerif.ttf"], ["DejaVuSerif-Bold.ttf"], [], []),
+    ("dejavu_mono", "DejaVu Sans Mono", "Mono", ["DejaVuSansMono.ttf"], ["DejaVuSansMono-Bold.ttf"], [], []),
+    ("notoserif", "Noto Serif", "Serif", ["NotoSerif-Regular.ttf"], ["NotoSerif-Bold.ttf"], ["NotoSerif-Italic.ttf"], ["NotoSerif-BoldItalic.ttf"]),
+    ("notomono", "Noto Sans Mono", "Mono", ["NotoSansMono-Regular.ttf"], ["NotoSansMono-Bold.ttf"], [], []),
+
+    # Multilingual / Indic & Global Script Fonts (Linux Noto primary + Windows Nirmala/system fallbacks)
+    ("notodevanagari", "Noto Sans Devanagari (Hindi)", "Multilingual", ["NotoSansDevanagari-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansDevanagari-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("nototelugu", "Noto Sans Telugu", "Multilingual", ["NotoSansTelugu-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansTelugu-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("nototamil", "Noto Sans Tamil", "Multilingual", ["NotoSansTamil-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansTamil-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notokannada", "Noto Sans Kannada", "Multilingual", ["NotoSansKannada-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansKannada-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notomalayalam", "Noto Sans Malayalam", "Multilingual", ["NotoSansMalayalam-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansMalayalam-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notobengali", "Noto Sans Bengali", "Multilingual", ["NotoSansBengali-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansBengali-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notogujarati", "Noto Sans Gujarati", "Multilingual", ["NotoSansGujarati-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansGujarati-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notogurmukhi", "Noto Sans Gurmukhi (Punjabi)", "Multilingual", ["NotoSansGurmukhi-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansGurmukhi-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notooriya", "Noto Sans Oriya (Odia)", "Multilingual", ["NotoSansOriya-Regular.ttf", "Nirmala.ttc", "Nirmala.ttf"], ["NotoSansOriya-Bold.ttf", "NirmalaB.ttf", "Nirmala.ttc"], [], []),
+    ("notoarabic", "Noto Sans Arabic", "Multilingual", ["NotoSansArabic-Regular.ttf", "segoeui.ttf"], ["NotoSansArabic-Bold.ttf", "segoeuib.ttf"], [], []),
+    ("notohebrew", "Noto Sans Hebrew", "Multilingual", ["NotoSansHebrew-Regular.ttf", "segoeui.ttf"], ["NotoSansHebrew-Bold.ttf", "segoeuib.ttf"], [], []),
+    ("nirmala", "Nirmala UI (Indic Multilingual)", "Multilingual", ["Nirmala.ttc", "Nirmala.ttf", "NotoSansDevanagari-Regular.ttf"], ["NirmalaB.ttf", "Nirmala.ttc", "NotoSansDevanagari-Bold.ttf"], [], []),
+    ("leelawadee", "Leelawadee UI / Noto Thai", "Multilingual", ["LeelawUI.ttf", "NotoSansThai-Regular.ttf"], ["LeelaUIb.ttf", "NotoSansThai-Bold.ttf", "LeelawUI.ttf"], [], []),
     ("yahei", "Microsoft YaHei (Chinese)", "Multilingual", ["msyh.ttc", "simsun.ttc"], ["msyhbd.ttc", "msyh.ttc"], [], []),
     ("yugothic", "Yu Gothic (Japanese)", "Multilingual", ["YuGothR.ttc", "msgothic.ttc"], ["YuGothB.ttc", "YuGothR.ttc"], [], []),
     ("malgun", "Malgun Gothic (Korean)", "Multilingual", ["malgun.ttf"], ["malgunbd.ttf", "malgun.ttf"], [], []),
-    ("sylfaen", "Sylfaen (Cyrillic/Greek/Armenian/Georgian)", "Multilingual", ["sylfaen.ttf"], [], [], []),
-    ("ebrima", "Ebrima (Ethiopic/N'Ko/Vai/Osmanya)", "Multilingual", ["ebrima.ttf"], ["ebrimabd.ttf", "ebrima.ttf"], [], []),
-    ("gadugi", "Gadugi (Cherokee/Canadian)", "Multilingual", ["gadugi.ttf"], ["gadugib.ttf", "gadugi.ttf"], [], []),
+    ("sylfaen", "Sylfaen (Cyrillic/Greek/Armenian/Georgian)", "Multilingual", ["sylfaen.ttf", "NotoSansArmenian-Regular.ttf"], [], [], []),
+    ("ebrima", "Ebrima (Ethiopic/NKo/Vai/Osmanya)", "Multilingual", ["ebrima.ttf", "NotoSansEthiopic-Regular.ttf"], ["ebrimabd.ttf", "ebrima.ttf"], [], []),
+    ("gadugi", "Gadugi (Cherokee/Canadian)", "Multilingual", ["gadugi.ttf", "NotoSansCherokee-Regular.ttf"], ["gadugib.ttf", "gadugi.ttf"], [], []),
 ]
 
 
@@ -71,18 +119,18 @@ def detect_script_and_font(text: str) -> dict[str, Any]:
     """Auto-recognize script/language family from text and recommend the best installed local font."""
     s = text or ""
     checks = [
-        ("Telugu", "Telugu", "\u0C00", "\u0C7F", "nirmala", "'Nirmala UI', 'Noto Sans Telugu', sans-serif", True),
-        ("Devanagari", "Hindi / Marathi / Sanskrit / Nepali", "\u0900", "\u097F", "nirmala", "'Nirmala UI', 'Noto Sans Devanagari', sans-serif", True),
-        ("Tamil", "Tamil", "\u0B80", "\u0BFF", "nirmala", "'Nirmala UI', 'Noto Sans Tamil', sans-serif", True),
-        ("Kannada", "Kannada", "\u0C80", "\u0CFF", "nirmala", "'Nirmala UI', 'Noto Sans Kannada', sans-serif", True),
-        ("Malayalam", "Malayalam", "\u0D00", "\u0D7F", "nirmala", "'Nirmala UI', 'Noto Sans Malayalam', sans-serif", True),
-        ("Bengali", "Bengali / Assamese", "\u0980", "\u09FF", "nirmala", "'Nirmala UI', 'Noto Sans Bengali', sans-serif", True),
-        ("Gujarati", "Gujarati", "\u0A80", "\u0AFF", "nirmala", "'Nirmala UI', 'Noto Sans Gujarati', sans-serif", True),
-        ("Gurmukhi", "Punjabi", "\u0A00", "\u0A7F", "nirmala", "'Nirmala UI', 'Noto Sans Gurmukhi', sans-serif", True),
-        ("Odia", "Odia", "\u0B00", "\u0B7F", "nirmala", "'Nirmala UI', 'Noto Sans Oriya', sans-serif", True),
-        ("Arabic", "Arabic / Urdu / Persian", "\u0600", "\u06FF", "segoe", "'Segoe UI', 'Arial', sans-serif", True),
-        ("Hebrew", "Hebrew", "\u0590", "\u05FF", "segoe", "'Segoe UI', 'Arial', sans-serif", True),
-        ("Thai", "Thai", "\u0E00", "\u0E7F", "leelawadee", "'Leelawadee UI', sans-serif", False),
+        ("Telugu", "Telugu", "\u0C00", "\u0C7F", "nototelugu", "'Noto Sans Telugu', 'Nirmala UI', sans-serif", True),
+        ("Devanagari", "Hindi / Marathi / Sanskrit / Nepali", "\u0900", "\u097F", "notodevanagari", "'Noto Sans Devanagari (Hindi)', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif", True),
+        ("Tamil", "Tamil", "\u0B80", "\u0BFF", "nototamil", "'Noto Sans Tamil', 'Nirmala UI', sans-serif", True),
+        ("Kannada", "Kannada", "\u0C80", "\u0CFF", "notokannada", "'Noto Sans Kannada', 'Nirmala UI', sans-serif", True),
+        ("Malayalam", "Malayalam", "\u0D00", "\u0D7F", "notomalayalam", "'Noto Sans Malayalam', 'Nirmala UI', sans-serif", True),
+        ("Bengali", "Bengali / Assamese", "\u0980", "\u09FF", "notobengali", "'Noto Sans Bengali', 'Nirmala UI', sans-serif", True),
+        ("Gujarati", "Gujarati", "\u0A80", "\u0AFF", "notogujarati", "'Noto Sans Gujarati', 'Nirmala UI', sans-serif", True),
+        ("Gurmukhi", "Punjabi", "\u0A00", "\u0A7F", "notogurmukhi", "'Noto Sans Gurmukhi (Punjabi)', 'Noto Sans Gurmukhi', 'Nirmala UI', sans-serif", True),
+        ("Odia", "Odia", "\u0B00", "\u0B7F", "notooriya", "'Noto Sans Oriya (Odia)', 'Noto Sans Oriya', 'Nirmala UI', sans-serif", True),
+        ("Arabic", "Arabic / Urdu / Persian", "\u0600", "\u06FF", "notoarabic", "'Noto Sans Arabic', 'Segoe UI', 'Arial', sans-serif", True),
+        ("Hebrew", "Hebrew", "\u0590", "\u05FF", "notohebrew", "'Noto Sans Hebrew', 'Segoe UI', 'Arial', sans-serif", True),
+        ("Thai", "Thai", "\u0E00", "\u0E7F", "leelawadee", "'Leelawadee UI / Noto Thai', 'Noto Sans Thai', 'Leelawadee UI', sans-serif", False),
         ("Hangul", "Korean", "\uAC00", "\uD7AF", "malgun", "'Malgun Gothic', sans-serif", False),
         ("Japanese", "Japanese (Hiragana/Katakana)", "\u3040", "\u30FF", "yugothic", "'Yu Gothic', 'MS Gothic', sans-serif", False),
         ("CJK", "Chinese / Japanese Kanji", "\u4E00", "\u9FFF", "yahei", "'Microsoft YaHei', 'Yu Gothic', sans-serif", False),
@@ -203,12 +251,15 @@ def match_local_font(pdf_font_name: str | None, text_sample: str = "") -> dict[s
 
 
 def _resolve_font_file(candidates: list[str]) -> Path | None:
+    if not candidates:
+        return None
+    sys_idx = _get_system_font_index()
     for name in candidates:
         p1 = BUNDLED_FONTS_DIR / name
         if p1.exists() and p1.stat().st_size > 1000:
             return p1
-        p2 = WIN_FONTS_DIR / name
-        if p2.exists() and p2.stat().st_size > 1000:
+        p2 = sys_idx.get(name.lower())
+        if p2 is not None and p2.exists() and p2.stat().st_size > 1000:
             return p2
     return None
 
@@ -259,32 +310,37 @@ def get_font_file_path(key: str, variant: str = "regular") -> Path | None:
 
 
 def build_pymupdf_font_css_and_archive():
-    """Return (css_font_faces, pymupdf.Archive) so insert_htmlbox embeds every used font crisply."""
+    """Return (css_font_faces, pymupdf.Archive) so insert_htmlbox embeds every used font crisply on Windows & Linux."""
     import pymupdf
 
     arch = pymupdf.Archive()
     dirs_added: set[str] = set()
     rules: list[str] = []
 
-    for d in (BUNDLED_FONTS_DIR, WIN_FONTS_DIR):
+    def _add_dir(d: Path) -> None:
         if d.exists() and str(d) not in dirs_added:
             arch.add(str(d))
             dirs_added.add(str(d))
 
+    _add_dir(BUNDLED_FONTS_DIR)
     for key, label, _cat, reg, bold, ital, bi in _FONT_DEFS:
         rp = _resolve_font_file(reg)
         if not rp:
             continue
-        # Register regular, bold, italic, bold-italic using basenames inside archive
-        rules.append(f"@font-face {{ font-family: '{label}'; src: url('{rp.name}'); font-weight: 400; font-style: normal; }}")
+        _add_dir(rp.parent)
+        safe_label = label.replace("\\", "\\\\").replace("'", "\\'")
+        rules.append(f"@font-face {{ font-family: '{safe_label}'; src: url('{rp.name}'); font-weight: 400; font-style: normal; }}")
         bp = _resolve_font_file(bold)
         if bp:
-            rules.append(f"@font-face {{ font-family: '{label}'; src: url('{bp.name}'); font-weight: 700; font-style: normal; }}")
+            _add_dir(bp.parent)
+            rules.append(f"@font-face {{ font-family: '{safe_label}'; src: url('{bp.name}'); font-weight: 700; font-style: normal; }}")
         ip = _resolve_font_file(ital)
         if ip:
-            rules.append(f"@font-face {{ font-family: '{label}'; src: url('{ip.name}'); font-weight: 400; font-style: italic; }}")
+            _add_dir(ip.parent)
+            rules.append(f"@font-face {{ font-family: '{safe_label}'; src: url('{ip.name}'); font-weight: 400; font-style: italic; }}")
         bip = _resolve_font_file(bi)
         if bip:
-            rules.append(f"@font-face {{ font-family: '{label}'; src: url('{bip.name}'); font-weight: 700; font-style: italic; }}")
+            _add_dir(bip.parent)
+            rules.append(f"@font-face {{ font-family: '{safe_label}'; src: url('{bip.name}'); font-weight: 700; font-style: italic; }}")
 
     return "\n".join(rules), arch
