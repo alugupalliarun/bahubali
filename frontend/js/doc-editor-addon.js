@@ -1,5 +1,5 @@
-/* Bahubali WordCraft-Inspired Addon for Word Mode
- * Clean-room vanilla JS implementation inspired by the open-source WordCraft (MIT/Apache-2.0)
+/* Bahubali Document Editor Addon for Word Mode
+ * Clean-room vanilla JS implementation for Bahubali
  * ribbon workflow: Tabbed Ribbon (Home / Insert / Layout / Review / References / View),
  * Navigation Outline Pane, Ruler, Formatting Marks (¶), Track Changes, Comments Drawer,
  * Table of Contents, Footnotes, Citations, Page Layout/Margins/Columns/Watermark/Drop Cap,
@@ -116,7 +116,7 @@
     let footnoteCount = 0;
 
     // 1) Ribbon Tab Bar
-    const tabBar = el("div", { className: "wc-tabs", role: "tablist", "aria-label": "WordCraft Ribbon Tabs" });
+    const tabBar = el("div", { className: "wc-tabs", role: "tablist", "aria-label": "Document Editor Ribbon Tabs" });
     const tabDefs = [
       { id: "home", label: "Home" },
       { id: "insert", label: "Insert" },
@@ -516,5 +516,5 @@
     renderComments();
   }
 
-  window.WordCraftUI = { enhance };
+  window.DocEditorUI = { enhance };
 })();

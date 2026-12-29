@@ -1,4 +1,4 @@
-/* Filee-inspired cursor-centered Radial Quick-Action Donut Menu.
+/* Cursor-centered Radial Quick-Action Donut Menu for Bahubali.
  * Supports Tab / mouse wheel / button flip between Ring 1 (Primary) and Ring 2 (Secondary). */
 
 window.DonutMenu = {

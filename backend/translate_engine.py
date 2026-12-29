@@ -143,7 +143,9 @@ def translate_pdf(
     if src_l != "auto" and src_l not in SUPPORTED_LANGUAGES:
         src_l = "en"
 
-    doc = pymupdf.open(str(src_path))
+    from backend.pdf_engine import open_pdf_safe
+
+    doc = open_pdf_safe(src_path)
     translated_pages_text: list[str] = []
     pages_done = min(len(doc), max_pages)
     unicode_font_path = _pick_unicode_font(tgt)

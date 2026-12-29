@@ -1,4 +1,4 @@
-/* Interactive UI panels for extended Jellykit & iHatePDF features. */
+/* Interactive UI panels for extended Bahubali PDF & document tools. */
 
 window.ExtrasUI = {
   _esc(s) {

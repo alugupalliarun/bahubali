@@ -1,4 +1,4 @@
-"""End-to-end verification for ALL extended Jellykit & iHatePDF features in Bahubali."""
+"""End-to-end verification for ALL extended PDF & document features in Bahubali."""
 
 from __future__ import annotations
 

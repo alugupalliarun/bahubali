@@ -50,7 +50,8 @@ window.FolioAPI = {
       };
 
       // Choose a gentler curve for heavy endpoints (OCR, office convert, translate, compress)
-      const isHeavy = /\/(ocr|translate|convert|pdf-to-word|pdf-to-pptx|pdf-to-excel|word-to-pdf|excel-to-pdf|powerpoint-to-pdf|compress|redact)/i.test(url);
+      // Choose a gentler curve for heavy endpoints (OCR, office convert, translate, compress, target-size, book, resume)
+      const isHeavy = /\/(ocr|translate|convert|pdf-to-word|pdf-to-pptx|pdf-to-excel|word-to-pdf|excel-to-pdf|powerpoint-to-pdf|word-to-excel|excel-to-word|compress|target-compress|long-image|redact|rag\/upload|book\/export|resume)/i.test(url);
       const tauSec = isHeavy ? 8.0 : 3.2;
 
       xhr.upload.onprogress = (e) => {
@@ -88,7 +89,12 @@ window.FolioAPI = {
           if (onProgress) onProgress(100, "Complete");
           resolve(data);
         } else {
-          const msg = (data && (data.detail || data.message)) || `Server error (${xhr.status})`;
+          let msg = data && (data.detail || data.message);
+          if (!msg) {
+            if (xhr.status === 413) msg = "File exceeds the 50 MB size limit.";
+            else if (xhr.status === 502 || xhr.status === 503 || xhr.status === 504) msg = "Server is busy or timed out while processing this file. Please try again.";
+            else msg = `Server error (${xhr.status})`;
+          }
           reject(new Error(typeof msg === "string" ? msg : JSON.stringify(msg)));
         }
       };

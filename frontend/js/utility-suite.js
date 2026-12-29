@@ -1,10 +1,10 @@
-/* Full-working client-side suites inspired by jellykit.net/all-tools/
+/* Full-working client-side utility suites for Bahubali.
  * Covers Images (effects/filters/palette/resize/watermark), Text (25+ transforms),
  * Data & Developer (JSON/CSV/Regex/UUID/Hash/JWT/Timestamp/Base/URL/Markdown/Email/SRT),
  * Security (Passwords/Secrets/Checksum/CSP), Design (Contrast/Gradient/Shadow/Colors/Units),
  * Utilities/Business/Social (Units/Finance/Dates/UTM/Social/ZIP), and Resume Builder. */
 
-window.JellykitSuite = {
+window.UtilitySuite = {
   _esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   },

@@ -6,7 +6,7 @@
   <meta name="description" content="Bahubali – All in One PDF — privacy-first hybrid PDF studio, universal format converter, true content redaction, and offline neural OCR." />
   <title>Bahubali — All in One PDF</title>
   <link rel="icon" href="/static/assets/favicon.png?v=2" type="image/png" />
-  <link rel="stylesheet" href="/static/styles.css?v=45" />
+  <link rel="stylesheet" href="/static/styles.css?v=48" />
 </head>
 <body>
   <!-- Sticky Top Header -->
@@ -50,7 +50,7 @@
           <h1 class="hero-display">
             Edit, convert, and protect every file.
           </h1>
-          <p class="hero-sub">Bahubali – All in One PDF · 78 working PDF, image, text, and developer tools in one quiet workspace.</p>
+          <p class="hero-sub">Bahubali – All in One PDF · 79 working PDF, image, text, and developer tools in one quiet workspace.</p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-primary btn-md" id="btnHeroStart">Choose Files</button>
             <button type="button" class="btn btn-ghost btn-md" id="btnOpenWorkflowQuick">Workflows</button>
@@ -76,7 +76,21 @@
       <!-- Featured Bento Row -->
       <section class="bento-spotlight" id="bentoSpotlight" aria-label="Popular tools"></section>
 
-      <!-- Staged Files Bar (Filee-inspired Home List) -->
+      <!-- RAG Document Assistant Featured Card -->
+      <section class="rag-feature-card" id="ragDocFeatureCard" aria-label="RAG Document Assistant">
+        <div class="rag-feature-left">
+          <span class="tool-icon" style="background:#F3E8FF;color:#7E22CE;" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+          </span>
+          <div class="rag-feature-copy">
+            <h3>RAG Document Assistant</h3>
+            <p>Upload documents, ask questions, and get AI-powered answers grounded in your files.</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-md" id="btnOpenRagAssistant">Chat with Documents</button>
+      </section>
+
+      <!-- Staged Files Bar -->
       <div id="stagedBar" class="staged-bar hidden">
         <div class="staged-header">
           <div>
@@ -133,7 +147,7 @@
     </div>
   </div>
 
-  <!-- Filee-Inspired Radial Quick-Action Donut Menu -->
+  <!-- Radial Quick-Action Donut Menu -->
   <div id="donutBackdrop" class="donut-backdrop hidden" role="dialog" aria-modal="true" aria-label="Radial Quick-Action Menu">
     <div id="donutContainer" class="donut-container">
       <svg id="donutSvg" class="donut-svg" viewBox="0 0 360 360" width="360" height="360"></svg>
@@ -161,18 +175,19 @@
   <script src="/static/vendor/pdf-lib.min.js"></script>
   <script src="/static/vendor/jszip.min.js"></script>
   <!-- App modules -->
-  <script src="/static/js/icons.js?v=18"></script>
-  <script src="/static/js/tools-catalog.js?v=19"></script>
-  <script src="/static/js/api.js?v=18"></script>
-  <script src="/static/js/browser-ops.js?v=17"></script>
+  <script src="/static/js/icons.js?v=19"></script>
+  <script src="/static/js/tools-catalog.js?v=22"></script>
+  <script src="/static/js/api.js?v=20"></script>
+  <script src="/static/js/browser-ops.js?v=18"></script>
   <script src="/static/js/donut.js?v=17"></script>
-  <script src="/static/js/wordcraft-addon.js?v=1"></script>
+  <script src="/static/js/doc-editor-addon.js?v=1"></script>
   <script src="/static/js/book-maker.js?v=1"></script>
-  <script src="/static/js/resume-studio.js?v=3"></script>
-  <script src="/static/js/editors.js?v=33"></script>
+  <script src="/static/js/resume-studio.js?v=4"></script>
+  <script src="/static/js/rag-doc-studio.js?v=2"></script>
+  <script src="/static/js/editors.js?v=35"></script>
   <script src="/static/js/extras-ui.js?v=17"></script>
-  <script src="/static/js/jellykit-suite.js?v=22"></script>
-  <script src="/static/js/app.js?v=23"></script>
+  <script src="/static/js/utility-suite.js?v=1"></script>
+  <script src="/static/js/app.js?v=27"></script>
   <script src="/static/js/rag-widget.js?v=6"></script>
 </body>
 </html>

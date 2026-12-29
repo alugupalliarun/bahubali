@@ -1,4 +1,4 @@
-/* Reactive Resume v6-inspired Resume Studio for Bahubali.
+/* Bahubali Resume Studio.
  * 3 Modes: Write | Design | ATS Check
  * 6 ATS-friendly templates: Onyx, Azurill, Bronzor, Chikorita, Kakuna, Royal
  * Full structured schema: Basics (+ Photo + Profiles), Summary, Experience, Education,
@@ -254,7 +254,7 @@ window.ResumeStudio = {
       <div class="rs-studio">
         <div class="rs-topbar">
           <div class="rs-top-left">
-            <span class="rs-badge">Reactive Resume Studio</span>
+            <span class="rs-badge">Bahubali Resume Studio</span>
             <div class="bk-seg" role="tablist" aria-label="Resume mode">
               <button type="button" class="bk-seg-btn active" data-rs-mode="write">Write</button>
               <button type="button" class="bk-seg-btn" data-rs-mode="design">Design</button>
@@ -271,17 +271,20 @@ window.ResumeStudio = {
           </div>
         </div>
 
-        <div class="rs-ai-bar" role="region" aria-label="Gemini AI skills tailor">
+        <div class="rs-ai-bar" role="region" aria-label="Gemini AI ATS optimizer">
           <div class="rs-ai-row">
             <span class="rs-ai-lbl">✨ Gemini AI</span>
             <input type="text" id="rsAiJob" placeholder="What job are you looking for? (e.g. Data Analyst, Python Backend, UI/UX Designer…)" aria-label="Target job title or goal" />
-            <button type="button" class="btn btn-primary btn-sm" id="rsAiBtn">Generate ATS Skills</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rsAiBtn">Generate ATS Skills</button>
+            <button type="button" class="btn btn-primary btn-sm" id="rsAiFullBtn">✨ Generate ATS-Friendly Resume</button>
           </div>
           <div class="rs-ai-opts">
             <label><input type="checkbox" id="rsAiHead" checked /> Update headline</label>
             <label><input type="checkbox" id="rsAiSum" /> Update summary</label>
+            <span id="rsLiveScoreBadge" class="rs-score-chip">ATS Score: —</span>
             <span class="muted" id="rsAiStatus" style="margin-left:auto;font-size:.74rem;">Uses your server-side Gemini API key from .env</span>
           </div>
+          <div id="rsAiScoreCard" class="rs-ats-panel hidden"></div>
           <div id="rsAiKeywords" class="rs-ai-kws hidden"></div>
         </div>
 
@@ -765,7 +768,7 @@ window.ResumeStudio = {
 
       edPane.innerHTML = `
         <div class="rs-card" style="padding:12px;">
-          <div class="bk-sec-title">Templates (12 Reactive-Resume Styles · 8 ATS ✓)</div>
+          <div class="bk-sec-title">Templates (12 Professional Styles · 8 ATS ✓)</div>
           <div class="rs-tpl-grid">
             ${tpls.map(([id, name, desc, isAts]) => `
               <button type="button" class="rs-tpl-card ${d.template === id ? "active" : ""}" data-tpl="${id}">
@@ -952,6 +955,7 @@ window.ResumeStudio = {
         stLbl.textContent = `Updated ${data.skills.length} skill groups (${data.model || "Gemini"}) — click Undo to revert`;
         renderEditor();
         renderPreview();
+        updateLocalAtsBadge();
         app.toast(`Skills tailored for "${data.target_job}"!`, "success");
       } catch (err) {
         stLbl.textContent = err.message;
@@ -963,6 +967,121 @@ window.ResumeStudio = {
     };
     ws.querySelector("#rsAiBtn")?.addEventListener("click", runGeminiSkills);
     ws.querySelector("#rsAiJob")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runGeminiSkills(); } });
+
+    // Local live ATS readiness badge (0-100)
+    const updateLocalAtsBadge = () => {
+      const badge = ws.querySelector("#rsLiveScoreBadge");
+      if (!badge) return;
+      const singleAts = new Set(["onyx", "bronzor", "kakuna", "leafish", "ditto", "glalie", "rhyhorn", "royal"]);
+      let fmt = singleAts.has(state.design.template) ? 15 : 7;
+      if ((state.summary || "").trim().length >= 30) fmt += 4;
+      if (state.experience.length && state.education.length && state.skills.length) fmt += 6;
+      let comp = 0;
+      if (state.basics.name?.trim()) comp += 4;
+      if (state.basics.headline?.trim()) comp += 4;
+      if (state.basics.email?.includes("@")) comp += 5;
+      if (state.basics.phone?.trim()) comp += 4;
+      if (state.basics.location?.trim()) comp += 3;
+      comp += state.skills.length >= 3 ? 5 : state.skills.length >= 1 ? 2 : 0;
+      const expTxt = state.experience.map((e) => e.summary || "").join("\n");
+      const verbs = (expTxt.toLowerCase().match(/\b(led|built|developed|architected|designed|improved|reduced|increased|optimized|launched|delivered|managed|automated|analyzed|created|implemented|streamlined|mentored|drove|scaled)\b/g) || []);
+      const uniqVerbs = new Set(verbs).size;
+      const metrics = (expTxt.toLowerCase().match(/\b\d+(?:\.\d+)?\s*(?:%|k\b|m\b|\+|x\b|ms\b|s\b|users|days|hours|months|years)|\$\s*\d+/g) || []).length;
+      const bullets = expTxt.split(/\n/).filter((l) => l.trim()).length;
+      const imp = Math.min(25, Math.min(10, uniqVerbs * 2) + Math.min(9, metrics * 3) + (bullets >= 4 ? 6 : bullets >= 2 ? 3 : 0));
+      const kwCount = state.skills.reduce((s, x) => s + String(x.keywords || "").split(",").filter((k) => k.trim()).length, 0);
+      const kw = Math.min(25, Math.round(Math.min(18, kwCount * 1.3)) + (state.skills.length >= 3 ? 7 : 3));
+      const total = Math.max(0, Math.min(100, fmt + comp + imp + kw));
+      const grade = total >= 85 ? "Excellent" : total >= 70 ? "Good" : total >= 50 ? "Fair" : "Needs Work";
+      badge.textContent = `ATS Score: ${total}/100 (${grade})`;
+      badge.className = `rs-score-chip ${total >= 80 ? "is-high" : total >= 60 ? "is-mid" : "is-low"}`;
+    };
+
+    const runGeminiFullAts = async () => {
+      const jobInp = ws.querySelector("#rsAiJob");
+      const btn = ws.querySelector("#rsAiFullBtn");
+      const stLbl = ws.querySelector("#rsAiStatus");
+      const kwBox = ws.querySelector("#rsAiKeywords");
+      const card = ws.querySelector("#rsAiScoreCard");
+      const targetJob = jobInp?.value.trim() || state.basics.headline || "";
+      if (targetJob.length < 2) {
+        app.toast("Enter the target job role first.", "error");
+        jobInp?.focus();
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Optimizing…";
+      stLbl.textContent = "Asking Gemini to rewrite & score your ATS-friendly resume…";
+      try {
+        const r = await fetch("/api/resume/optimize-ats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target_job: targetJob, resume: state }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "ATS optimization failed.");
+        pushUndo();
+        if (data.headline) state.basics.headline = data.headline;
+        if (data.summary) state.summary = data.summary;
+        if (data.experience?.length) state.experience = data.experience;
+        if (data.skills?.length) state.skills = data.skills;
+        if (data.recommended_template) state.design.template = data.recommended_template;
+
+        const sb = data.score_before || { total: 0, breakdown: {} };
+        const sa = data.score_after || { total: 0, grade: "", breakdown: {} };
+        const delta = sa.total - sb.total;
+        const bd = sa.breakdown || {};
+        const row = (lbl, obj) => {
+          const sc = obj?.score ?? 0, mx = obj?.max ?? 25;
+          return `<div class="rs-bd-row"><span>${lbl}</span><div class="progress-track"><div class="progress-fill" style="width:${Math.round((sc / mx) * 100)}%;"></div></div><strong>${sc}/${mx}</strong></div>`;
+        };
+        card.innerHTML = `
+          <div class="rs-score-head">
+            <div class="rs-score-big">
+              <span class="rs-score-num">${sa.total}</span><span class="rs-score-den">/100</span>
+              <span class="rs-score-grade">${esc(sa.grade)}</span>
+            </div>
+            <div class="rs-score-delta">
+              Before: <strong>${sb.total}/100</strong> → After: <strong>${sa.total}/100</strong>
+              <span class="rs-kw ${delta >= 0 ? "ok" : "miss"}">${delta >= 0 ? `+${delta}` : delta} pts</span>
+              ${data.switched_template ? `<span class="rs-kw ok">Switched to ${esc(data.recommended_template)} (ATS ✓)</span>` : ""}
+            </div>
+            <button type="button" class="bk-mini-btn" id="rsCloseScore" title="Hide report">✕</button>
+          </div>
+          <div class="rs-score-grid">
+            ${row("Formatting & ATS Structure", bd.formatting)}
+            ${row("Completeness", bd.completeness)}
+            ${row("Impact & Action Verbs", bd.impact)}
+            ${row("Keywords & Skills", bd.keywords)}
+          </div>
+          ${(data.improvements || []).length ? `<div class="rs-score-list"><strong>Improvements applied:</strong> ${data.improvements.map((x) => `<span>• ${esc(x)}</span>`).join(" ")}</div>` : ""}
+          ${(data.tips || []).length ? `<div class="rs-score-list muted"><strong>Next tips:</strong> ${data.tips.map((x) => `<span>• ${esc(x)}</span>`).join(" ")}</div>` : ""}
+        `;
+        card.classList.remove("hidden");
+        card.querySelector("#rsCloseScore")?.addEventListener("click", () => card.classList.add("hidden"));
+
+        if (data.ats_keywords?.length) {
+          kwBox.innerHTML = `<strong>ATS keywords matched for "${esc(data.target_job)}":</strong> ` + data.ats_keywords.map((k) => `<span class="rs-kw ok">${esc(k)}</span>`).join(" ");
+          kwBox.classList.remove("hidden");
+        }
+        stLbl.textContent = `ATS-friendly resume generated (${data.model || "Gemini"}) — click Undo to revert`;
+        renderEditor();
+        renderPreview();
+        updateLocalAtsBadge();
+        app.toast(`ATS Resume ready! Score: ${sb.total} → ${sa.total}/100`, "success");
+      } catch (err) {
+        stLbl.textContent = err.message;
+        app.toast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ Generate ATS-Friendly Resume";
+      }
+    };
+    ws.querySelector("#rsAiFullBtn")?.addEventListener("click", runGeminiFullAts);
+    const _origRenderPvScore = renderPreview;
+    sheet.addEventListener("input", () => setTimeout(updateLocalAtsBadge, 80));
+    edPane.addEventListener("input", () => setTimeout(updateLocalAtsBadge, 80));
+    updateLocalAtsBadge();
 
     ws.querySelector("#rsExpJson").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });

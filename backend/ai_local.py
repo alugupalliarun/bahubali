@@ -31,13 +31,15 @@ _WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9'-]{2,}")
 
 
 def extract_pdf_text(pdf_path: Path, max_pages: int = 120) -> tuple[str, int, list[str]]:
-    doc = pymupdf.open(str(pdf_path))
-    pages = min(len(doc), max_pages)
-    per_page = []
-    for i in range(pages):
-        per_page.append(doc[i].get_text("text").strip())
-    total_pages = len(doc)
-    doc.close()
+    from backend.pdf_engine import open_pdf_safe
+
+    doc = open_pdf_safe(pdf_path)
+    try:
+        pages = min(len(doc), max_pages)
+        per_page = [doc[i].get_text("text").strip() for i in range(pages)]
+        total_pages = len(doc)
+    finally:
+        doc.close()
     return "\n\n".join(p for p in per_page if p), total_pages, per_page
 
 

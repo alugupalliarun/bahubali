@@ -1,4 +1,4 @@
-/* DesignCraft-inspired Book Maker Studio for Bahubali.
+/* Bahubali Book Maker Studio.
  * Features: facing 2-page spreads, single & all-pages scroll preview, master/parent page headers & folios,
  * mirrored inside/outside margins (gutter), baseline grid overlay, bleed & crop marks preview,
  * threaded chapters with auto-pagination, auto Table of Contents with page numbers, drop caps,
@@ -337,7 +337,7 @@ window.BookMaker = {
       <div class="bk-studio">
         <div class="bk-topbar">
           <div class="bk-top-left">
-            <span class="bk-badge">DesignCraft Book Studio</span>
+            <span class="bk-badge">Bahubali Book Studio</span>
             <button type="button" class="btn btn-ghost btn-sm" id="bkUndo" title="Undo">↩ Undo</button>
             <button type="button" class="btn btn-ghost btn-sm" id="bkRedo" title="Redo">↪ Redo</button>
             <button type="button" class="btn btn-ghost btn-sm" id="bkSaveJson" title="Save editable book project">Save .book.json</button>

@@ -103,6 +103,12 @@ def check_zip_bomb(data_path: Path) -> None:
                     detail="Archive compression ratio is abnormally high (possible zip bomb).",
                 )
             for info in infos:
+                # Guard individual small-container zip bombs (e.g. 200 KB -> 140 MB)
+                if info.file_size > 5 * 1024 * 1024 and info.compress_size > 0 and (info.file_size / info.compress_size) > 120:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="An entry inside the archive has an abnormally high compression ratio (possible zip bomb).",
+                    )
                 if info.filename.startswith("/") or ".." in Path(info.filename).parts:
                     raise HTTPException(
                         status_code=400,
@@ -306,7 +312,10 @@ async def save_upload_safe(
     prefix: str = "",
 ) -> tuple[Path, str, int]:
     """Stream upload to disk with strict size cap, extension check, and magic-byte validation."""
-    safe_name = sanitize_filename(upload.filename)
+    raw_filename = upload.filename or "file"
+    if "\x00" in raw_filename:
+        raise HTTPException(status_code=400, detail="Filename contains invalid null bytes.")
+    safe_name = sanitize_filename(raw_filename)
     ext = get_extension(safe_name)
 
     if ext in FORBIDDEN_EXTENSIONS:

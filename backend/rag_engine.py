@@ -158,11 +158,19 @@ def _has_local_evidence(query: str, chunks: list[dict[str, Any]], actual_backend
     corpus_low = "\n".join(c["text"].lower() for c in chunks)
     corpus_terms = _meaningful_terms(corpus_low)
     corpus_stems = {t[:6] for t in corpus_terms if len(t) >= 6}
+    # RapidOCR occasionally merges adjacent words (e.g. "INVOICEID", "TOTALDUE").
+    # Build a compact lowercase OCR corpus so legitimate OCR queries aren't falsely rejected.
+    ocr_low = "\n".join(c["text"].lower() for c in chunks if c.get("is_ocr"))
+    ocr_has_any = bool(ocr_low)
 
     hits = 0
     for qt in q_terms:
         if qt in corpus_terms or (len(qt) >= 6 and qt[:6] in corpus_stems):
             hits += 1
+        elif ocr_has_any and len(qt) >= 3 and qt in ocr_low:
+            # Count OCR substring match only for glued words (>= 4 chars) or when paired with other matches
+            if len(qt) >= 4 or re.search(rf"[a-z]{re.escape(qt)}|{re.escape(qt)}[a-z]", ocr_low):
+                hits += 1
 
     ratio = hits / max(1, len(q_terms))
     if hits == 0:
@@ -713,12 +721,26 @@ def build_help_corpus() -> tuple[list[dict[str, str]], str]:
                 "section": "Overview",
                 "source_label": "Help: About Bahubali",
                 "text": (
-                    "Bahubali (tagline: “Bahubali – All in One PDF”) is a privacy-first hybrid PDF and format studio with 77 working tools "
+                    "Bahubali (tagline: “Bahubali – All in One PDF”) is a privacy-first hybrid PDF, document, and format studio with 78 working tools "
                     "spanning Organize PDF, Optimize PDF, Convert to PDF, Convert from PDF, Edit PDF, "
-                    "PDF Security, PDF Intelligence, and More/Filee/Jellykit utilities (including Image Studio, "
-                    "Text Lab, Data & Dev Lab, Password & Secret Lab, Design & Color Lab, and Units & Finance Lab). "
+                    "PDF Security, PDF Intelligence, Book Maker, Resume Builder (12 templates with 8 ATS-friendly single-column layouts and Gemini AI optimization), "
+                    "and additional utilities (Image Effects Studio, Text Lab, Data & Dev Lab, Password & Secret Lab, Design & Color Lab, and Units & Finance Lab). "
                     "It works on both desktop and mobile browsers, supports drag-and-drop with a Radial Quick-Action "
-                    "Donut Menu, batch processing, progress bars, and light/dark mode."
+                    "Donut Menu, batch processing, smooth progress bars, and light/dark themes."
+                ),
+            },
+            {
+                "tool_id": "tech-stack",
+                "section": "Architecture & Tech Stack",
+                "source_label": "Help: Tech Stack & Architecture",
+                "text": (
+                    "Bahubali is built with a Python 3.12 + FastAPI + Uvicorn backend and a modular Vanilla HTML5/CSS3/ES6 JavaScript frontend "
+                    "(strict Content-Security-Policy with script-src 'self', zero inline scripts, zero external CDN dependencies). "
+                    "Core libraries include PyMuPDF (PDF processing, direct content-stream editing, Book Maker & Resume Story engine), "
+                    "self-hosted pdf-lib.min.js and jszip.min.js (zero-upload browser tools), RapidOCR ONNX + OpenCV (offline neural OCR), "
+                    "pdf2docx, python-docx, openpyxl, python-pptx, Pillow, cryptography, scikit-learn (TF-IDF/BM25 retrieval fallback), "
+                    "SQLite vector storage, and Google Gemini API (server-side only via httpx) powering Katappa and Resume ATS optimization. "
+                    "Deployment is ready for Docker and Render via Dockerfile and render.yaml."
                 ),
             },
             {

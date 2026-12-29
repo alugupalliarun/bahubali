@@ -15,6 +15,13 @@ from PIL import Image, ImageOps
 from backend.config import MAX_OCR_PAGES
 
 _OCR_INSTANCE = None
+_UNICODE_OCR_FONT_CANDIDATES = (
+    Path("C:/Windows/Fonts/Nirmala.ttc"),
+    Path("C:/Windows/Fonts/segoeui.ttf"),
+    Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+)
+_UNICODE_OCR_FONT_PATH: Path | None = next((p for p in _UNICODE_OCR_FONT_CANDIDATES if p.exists()), None)
 
 
 def get_ocr_engine():
@@ -28,10 +35,13 @@ def get_ocr_engine():
 
 
 def preprocess_for_ocr(img_rgb: np.ndarray, enhance: bool = True, deskew: bool = True) -> np.ndarray:
-    """Optional contrast boost, denoising, and gentle deskew for scanned documents."""
+    """Optional contrast boost, mild denoising, and gentle deskew for scanned documents."""
     out = img_rgb.copy()
     if enhance:
         gray = cv2.cvtColor(out, cv2.COLOR_RGB2GRAY)
+        # Mild bilateral/median denoise only when image is noisy/low-res
+        if max(gray.shape[:2]) < 1400:
+            gray = cv2.fastNlMeansDenoising(gray, h=7, templateWindowSize=5, searchWindowSize=15)
         # Gentle adaptive contrast using CLAHE
         clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
         enhanced = clahe.apply(gray)
@@ -120,11 +130,47 @@ def _parse_page_range(spec: str, total_pages: int) -> set[int]:
     return selected
 
 
+def _group_ocr_lines(parsed: list[dict[str, Any]]) -> list[str]:
+    """Group OCR boxes into true horizontal reading lines using vertical overlap instead of fixed pixel buckets."""
+    if not parsed:
+        return []
+    ordered = sorted(parsed, key=lambda r: ((r["box"][1] + r["box"][3]) * 0.5, r["box"][0]))
+    lines: list[list[dict[str, Any]]] = []
+    for item in ordered:
+        y0, y1 = item["box"][1], item["box"][3]
+        cy = (y0 + y1) * 0.5
+        h = max(1.0, y1 - y0)
+        placed = False
+        for row in reversed(lines[-4:]):
+            ry0 = min(x["box"][1] for x in row)
+            ry1 = max(x["box"][3] for x in row)
+            rcy = (ry0 + ry1) * 0.5
+            rh = max(1.0, ry1 - ry0)
+            if abs(cy - rcy) <= max(h, rh) * 0.55:
+                row.append(item)
+                placed = True
+                break
+        if not placed:
+            lines.append([item])
+    out_lines: list[str] = []
+    for row in lines:
+        row.sort(key=lambda r: r["box"][0])
+        out_lines.append(" ".join(r["text"] for r in row if r["text"]))
+    return out_lines
+
+
 def _ocr_array_internal(img_rgb: np.ndarray, enhance: bool = True, deskew: bool = False) -> tuple[list[dict[str, Any]], str, float, np.ndarray]:
-    """Run RapidOCR and also return the exact deskewed RGB frame used for box coordinates."""
+    """Run RapidOCR and return (boxes_in_base_coords, plain_text, avg_confidence, deskewed_base_rgb)."""
     engine = get_ocr_engine()
     base_rgb = _deskew_image(img_rgb) if deskew else img_rgb
-    prepped = preprocess_for_ocr(base_rgb, enhance=enhance, deskew=False)
+    bh, bw = base_rgb.shape[:2]
+    # Upscale low-resolution scans so small print reads far more accurately
+    scale = 1.0
+    work_rgb = base_rgb
+    if max(bh, bw) < 900 and max(bh, bw) > 0:
+        scale = min(2.0, 1200.0 / float(max(bh, bw)))
+        work_rgb = cv2.resize(base_rgb, (int(round(bw * scale)), int(round(bh * scale))), interpolation=cv2.INTER_CUBIC)
+    prepped = preprocess_for_ocr(work_rgb, enhance=enhance, deskew=False)
     result, _elapsed = engine(prepped)
     items: list[dict[str, Any]] = []
     if not result:
@@ -135,13 +181,15 @@ def _ocr_array_internal(img_rgb: np.ndarray, enhance: bool = True, deskew: bool 
         pts, text, conf = entry[0], str(entry[1]).strip(), float(entry[2])
         if not text:
             continue
-        xs = [p[0] for p in pts]
-        ys = [p[1] for p in pts]
+        inv = 1.0 / scale
+        scaled_pts = [[p[0] * inv, p[1] * inv] for p in pts]
+        xs = [p[0] for p in scaled_pts]
+        ys = [p[1] for p in scaled_pts]
         x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-        parsed.append({"box": [x0, y0, x1, y1], "quad": pts, "text": text, "confidence": conf})
+        parsed.append({"box": [x0, y0, x1, y1], "quad": scaled_pts, "text": text, "confidence": conf})
 
-    parsed.sort(key=lambda r: (round(r["box"][1] / 12), r["box"][0]))
-    text_lines = [r["text"] for r in parsed]
+    text_lines = _group_ocr_lines(parsed)
+    parsed.sort(key=lambda r: (round((r["box"][1] + r["box"][3]) / 24), r["box"][0]))
     avg_conf = sum(r["confidence"] for r in parsed) / len(parsed) if parsed else 0.0
     return parsed, "\n".join(text_lines), avg_conf, base_rgb
 
@@ -159,9 +207,17 @@ def _overlay_invisible_text(
     img_h: int,
     rect: pymupdf.Rect,
 ) -> None:
-    scale_x = rect.width / img_w
-    scale_y = rect.height / img_h
+    scale_x = rect.width / max(1, img_w)
+    scale_y = rect.height / max(1, img_h)
     ox, oy = rect.x0, rect.y0
+    has_non_latin = any(any(ord(ch) > 255 for ch in it["text"]) for it in items)
+    font_name = "helv"
+    if has_non_latin and _UNICODE_OCR_FONT_PATH is not None:
+        try:
+            page.insert_font(fontname="ocr_uni", fontfile=str(_UNICODE_OCR_FONT_PATH))
+            font_name = "ocr_uni"
+        except Exception:
+            font_name = "helv"
     for item in items:
         x0, y0, x1, y1 = item["box"]
         px0, py0, px1, py1 = ox + x0 * scale_x, oy + y0 * scale_y, ox + x1 * scale_x, oy + y1 * scale_y
@@ -174,7 +230,7 @@ def _overlay_invisible_text(
             fontsize = max(3.5, fontsize * (box_w / est_w))
         baseline = pymupdf.Point(px0, py1 - box_h * 0.12)
         try:
-            page.insert_text(baseline, txt, fontsize=fontsize, fontname="helv", render_mode=3)
+            page.insert_text(baseline, txt, fontsize=fontsize, fontname=font_name, render_mode=3)
         except Exception:
             ascii_txt = txt.encode("latin-1", "replace").decode("latin-1")
             page.insert_text(baseline, ascii_txt, fontsize=fontsize, fontname="helv", render_mode=3)
@@ -190,7 +246,13 @@ def ocr_pdf_to_searchable(
     page_range: str = "",
 ) -> dict[str, Any]:
     """Create a searchable PDF while preserving EVERY page of the source document."""
-    src = pymupdf.open(str(src_path))
+    try:
+        src = pymupdf.open(str(src_path))
+    except Exception as exc:
+        raise ValueError("This PDF appears corrupted or unreadable. Try Repair PDF first.") from exc
+    if src.is_encrypted:
+        src.close()
+        raise PermissionError("This PDF is password-protected. Please unlock it first before running OCR.")
     out = pymupdf.open()
     total_src_pages = len(src)
     target_indices = _parse_page_range(page_range, total_src_pages)
@@ -273,6 +335,8 @@ def ocr_pdf_to_searchable(
         )
     if not notes and ocr_runs > 0 and total_words == 0:
         notes.append("No readable text was detected on the OCR'd pages. Try 260 DPI or enable Auto-deskew.")
+    if ocr_runs > 0:
+        notes.append("Note: Bundled offline RapidOCR ONNX excels at English, Latin scripts, digits, and CJK. Indic scripts (Hindi/Telugu/Tamil) require a dedicated Indic OCR model not bundled in this offline container.")
 
     return {
         "pages_total": total_src_pages,

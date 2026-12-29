@@ -10,7 +10,7 @@ window.FOLIOLAB_CATEGORIES = [
   { id: "edit", label: "Edit PDF" },
   { id: "security", label: "PDF Security" },
   { id: "intelligence", label: "PDF Intelligence" },
-  { id: "more", label: "More & Filee" },
+  { id: "more", label: "More" },
 ];
 
 // Exact 7-column mega-menu matching all core PDF suites
@@ -21,7 +21,7 @@ window.FOLIOLAB_MEGAMENU = [
   { heading: "CONVERT FROM PDF", ids: ["pdf-to-jpg", "pdf-to-word", "pdf-to-pptx", "pdf-to-excel", "pdfa"] },
   { heading: "EDIT PDF", ids: ["rotate", "page-numbers", "watermark", "crop", "edit", "forms", "book-maker"] },
   { heading: "PDF SECURITY", ids: ["unlock", "protect", "sign", "redact", "compare"] },
-  { heading: "PDF INTELLIGENCE", ids: ["summarize", "translate", "pdf-to-md"] },
+  { heading: "PDF INTELLIGENCE", ids: ["rag-doc-assistant", "summarize", "translate", "pdf-to-md"] },
 ];
 
 window.FOLIOLAB_TOOLS = [
@@ -68,11 +68,12 @@ window.FOLIOLAB_TOOLS = [
   { id: "compare", title: "Compare PDF", category: "security", icon: "∥", mode: "server", accept: ".pdf", multiple: false, desc: "Spot text and visual differences side by side.", keywords: "compare diff version changes" },
 
   // ---- PDF INTELLIGENCE ----
+  { id: "rag-doc-assistant", title: "RAG Document Assistant", category: "intelligence", icon: "?", mode: "server", accept: ".pdf,.docx,.docm,.xlsx,.xlsm,.csv,.tsv,.pptx,.pptm,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff", multiple: false, desc: "Upload documents, ask questions, and get AI-powered answers grounded in your files.", cta: "Chat with Documents", keywords: "rag document assistant katappa ai chat pdf ocr gemini grounded questions" },
   { id: "summarize", title: "AI Summarizer", category: "intelligence", icon: "≡", mode: "server", accept: ".pdf", multiple: false, desc: "Local extractive summary, keywords & PII scan.", keywords: "summarize ai summary key points" },
   { id: "translate", title: "Translate PDF", category: "intelligence", icon: "文", mode: "server", accept: ".pdf", multiple: false, desc: "Translate PDF text into 16 languages.", keywords: "translate language spanish french hindi tamil arabic chinese" },
   { id: "pdf-to-md", title: "PDF to Markdown", category: "intelligence", icon: "M", mode: "server", accept: ".pdf", multiple: true, desc: "Convert PDFs to clean Markdown (.md).", keywords: "pdf to markdown md llm notes" },
 
-  // ---- EXTRA UNIVERSAL / FILEE / JELLYKIT / IHATEPDF TOOLS ----
+  // ---- EXTRA UNIVERSAL & UTILITY TOOLS ----
   { id: "alternate-mix", title: "Alternate & Mix PDF", category: "more", icon: "⇅", mode: "server", accept: ".pdf", multiple: false, desc: "Interleave front & back scan PDFs.", keywords: "alternate mix interleave front back scan" },
   { id: "split-half", title: "Split PDF in Half", category: "more", icon: "◫", mode: "server", accept: ".pdf", multiple: false, desc: "Cut 2-page spread scans into single pages.", keywords: "split half cut book scan vertical horizontal" },
   { id: "split-size", title: "Split by Size", category: "more", icon: "▤", mode: "server", accept: ".pdf", multiple: false, desc: "Split a large PDF into chunks under N MB.", keywords: "split size mb limit chunk" },
@@ -82,7 +83,7 @@ window.FOLIOLAB_TOOLS = [
   { id: "reverse-dup", title: "Reverse / Duplicate", category: "more", icon: "⇄", mode: "server", accept: ".pdf", multiple: false, desc: "Reverse page order or duplicate each page.", keywords: "reverse duplicate pages order" },
   { id: "n-up", title: "N-up (Pages/Sheet)", category: "more", icon: "⊞", mode: "server", accept: ".pdf", multiple: false, desc: "Place 2, 4, 6, or 9 pages per sheet.", keywords: "nup n-up multiple pages per sheet print" },
   { id: "booklet", title: "Booklet Maker", category: "more", icon: "📖", mode: "server", accept: ".pdf", multiple: false, desc: "Impose pages for double-sided booklet folding.", keywords: "booklet saddle stitch duplex fold print" },
-  { id: "book-maker", title: "Book Maker", category: "edit", icon: "B", mode: "server", accept: "", multiple: false, desc: "DesignCraft book layout: spreads, master pages, TOC, crop marks & EPUB.", keywords: "book maker designcraft novel ebook epub layout spreads master pages trim bleed crop marks toc chapters publishing" },
+  { id: "book-maker", title: "Book Maker", category: "edit", icon: "B", mode: "server", accept: "", multiple: false, desc: "Book layout studio: spreads, master pages, TOC, crop marks & EPUB.", keywords: "book maker novel ebook epub layout spreads master pages trim bleed crop marks toc chapters publishing" },
   { id: "resize-pages", title: "Resize & Margins", category: "more", icon: "⤢", mode: "server", accept: ".pdf", multiple: false, desc: "Resize to A4, Letter, A3, A5 or add margins.", keywords: "resize scale paper size margins padding" },
   { id: "bates", title: "Bates Numbering", category: "more", icon: "№", mode: "server", accept: ".pdf", multiple: false, desc: "Stamp sequential legal Bates numbers.", keywords: "bates numbering legal stamp exhibit" },
   { id: "headers-footers", title: "Headers & Footers", category: "more", icon: "☰", mode: "server", accept: ".pdf", multiple: false, desc: "Add custom headers and footers with date/page.", keywords: "header footer date page" },
@@ -99,7 +100,7 @@ window.FOLIOLAB_TOOLS = [
   { id: "pdf-chat", title: "Ask PDF (Local Search)", category: "more", icon: "?", mode: "server", accept: ".pdf", multiple: false, desc: "Search and quote matching passages with page numbers.", keywords: "chat ask question search pdf local" },
   { id: "pdf-viewer", title: "PDF Viewer & Slides", category: "more", icon: "👁", mode: "server", accept: ".pdf", multiple: false, desc: "View PDFs page by page or present fullscreen.", keywords: "viewer presentation slides fullscreen read" },
   { id: "change-password", title: "Change Password", category: "more", icon: "🔑", mode: "server", accept: ".pdf", multiple: false, desc: "Update PDF password and print/copy permissions.", keywords: "change password permissions restrict" },
-  { id: "universal-convert", title: "Format Converter", category: "more", icon: "⇄", mode: "server", accept: ".pdf,.docx,.docm,.xlsx,.xlsm,.csv,.tsv,.json,.pptx,.pptm,.md,.markdown,.html,.htm,.txt,.log,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif,.ico", multiple: true, desc: "Convert any supported document, data, or image.", keywords: "convert format any filee csv json md" },
+  { id: "universal-convert", title: "Format Converter", category: "more", icon: "⇄", mode: "server", accept: ".pdf,.docx,.docm,.xlsx,.xlsm,.csv,.tsv,.json,.pptx,.pptm,.md,.markdown,.html,.htm,.txt,.log,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif,.ico", multiple: true, desc: "Convert any supported document, data, or image.", keywords: "convert format any csv json md" },
   { id: "image-convert", title: "Image Converter", category: "more", icon: "✦", mode: "browser", accept: ".png,.jpg,.jpeg,.webp,.bmp,.gif", multiple: true, desc: "Convert, resize, and strip EXIF from images.", keywords: "image convert resize webp jpg png exif" },
   { id: "flatten", title: "Flatten PDF", category: "more", icon: "▤", mode: "server", accept: ".pdf", multiple: true, desc: "Make forms and annotations static.", keywords: "flatten bake static form" },
   { id: "grayscale", title: "Grayscale PDF", category: "more", icon: "◐", mode: "server", accept: ".pdf", multiple: true, desc: "Convert color pages to black & white.", keywords: "grayscale bw monochrome" },
@@ -110,7 +111,7 @@ window.FOLIOLAB_TOOLS = [
   { id: "word-to-excel", title: "Word to Excel", category: "more", icon: "X", mode: "server", accept: ".docx,.docm", multiple: false, desc: "Extract tables from Word into .xlsx.", keywords: "word docx to excel xlsx tables" },
   { id: "excel-to-word", title: "Excel to Word", category: "more", icon: "W", mode: "server", accept: ".xlsx,.xlsm,.csv,.tsv", multiple: false, desc: "Convert spreadsheets into Word tables.", keywords: "excel xlsx csv to word docx" },
   { id: "office-clean", title: "Clean Office Metadata", category: "security", icon: "🧹", mode: "server", accept: ".docx,.xlsx,.pptx", multiple: false, desc: "Scrub author, comments & history from Office files.", keywords: "office metadata docx xlsx pptx comments clean" },
-  { id: "resume-builder", title: "Resume Builder", category: "more", icon: "📄", mode: "server", accept: "", multiple: false, desc: "Reactive Resume studio: 6 templates, ATS check, JSON/MD/PDF export.", keywords: "resume cv reactive resume builder ats templates career pdf json markdown" },
+  { id: "resume-builder", title: "Resume Builder", category: "more", icon: "📄", mode: "server", accept: "", multiple: false, desc: "Resume studio: 12 templates, ATS check, Gemini optimization, JSON/MD/PDF export.", keywords: "resume cv builder ats templates career pdf json markdown" },
   { id: "image-studio", title: "Image Effects Studio", category: "more", icon: "✦", mode: "browser", accept: "", multiple: false, desc: "20+ filters, watermark, border, palette & export.", keywords: "image effects filters grayscale sepia duotone sketch emboss blur sharpen palette watermark border" },
   { id: "text-lab", title: "Text Lab", category: "more", icon: "T", mode: "browser", accept: "", multiple: false, desc: "24 text transforms: case, sort, extract, encode.", keywords: "text case counter sort dedupe slug extract email url base64 rot13 binary frequency" },
   { id: "dev-lab", title: "Data & Dev Lab", category: "more", icon: "</>", mode: "browser", accept: "", multiple: false, desc: "JSON/CSV, Regex, Hash, UUID, JWT, Time & Email.", keywords: "json csv regex hash sha256 uuid jwt url timestamp base email header spf dkim dmarc" },

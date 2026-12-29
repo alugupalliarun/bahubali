@@ -1,4 +1,4 @@
-"""Final verification for Jellykit.net extra engines + 100% tool logo/route/badge-free audit."""
+"""Final verification for extra PDF/Office engines + 100% tool logo/route/badge-free audit."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def main() -> int:
     # 1. Audit EVERY tool: SVG logo exists, handler exists, zero <=1hr / Local pill clutter on cards
     cat = (ROOT / "frontend/js/tools-catalog.js").read_text(encoding="utf-8")
     icons = (ROOT / "frontend/js/icons.js").read_text(encoding="utf-8")
-    code = "\n".join((ROOT / "frontend/js" / f).read_text(encoding="utf-8") for f in ["app.js", "editors.js", "extras-ui.js", "jellykit-suite.js", "browser-ops.js"])
+    code = "\n".join((ROOT / "frontend/js" / f).read_text(encoding="utf-8") for f in ["app.js", "editors.js", "extras-ui.js", "utility-suite.js", "browser-ops.js"])
     ids = re.findall(r'\{\s*id:\s*"([^"]+)",\s*title:', cat)
     missing_icons = [i for i in ids if f'"{i}":' not in icons]
     unwired = [i for i in ids if f'"{i}"' not in code and f"'{i}'" not in code]
@@ -37,7 +37,7 @@ def main() -> int:
     assert "Auto-deletes in ~" not in app_js and "badgeTxt" not in app_js
     print("[PASS] Removed <=1 hr / Local / Redact badges from all tool cards & result headers")
 
-    # 2. Test all 6 new Jellykit.net backend endpoints
+    # 2. Test all 6 extra backend endpoints
     with tempfile.TemporaryDirectory() as td:
         d = Path(td)
         pdf_p = d / "big.pdf"
@@ -82,7 +82,12 @@ def main() -> int:
             r = c.post("/api/office/clean-metadata", files={"file": ("t.docx", docx_p.read_bytes(), "application/octet-stream")})
             cb = c.get(r.json()["download_url"]).content
             with zipfile.ZipFile(io.BytesIO(cb)) as zf:
-                assert "docProps/core.xml" not in zf.namelist()
+                assert "docProps/core.xml" in zf.namelist()
+                core_xml = zf.read("docProps/core.xml").decode("utf-8", errors="ignore")
+                assert "Secret" not in core_xml and "<dc:creator/>" in core_xml and "<dc:title/>" in core_xml
+            # Verify cleaned DOCX still opens cleanly in python-docx (valid OOXML package)
+            reopened = DocxDocument(io.BytesIO(cb))
+            assert reopened.core_properties.author == ""
             print("[PASS] office/clean-metadata:", r.json()["summary"])
             c.delete(r.json()["delete_url"])
 
@@ -101,7 +106,7 @@ def main() -> int:
             print("[PASS] resume-builder:", r.json()["size_bytes"], "bytes")
             c.delete(r.json()["delete_url"])
 
-    print("\nALL JELLYKIT.NET FINAL CHECKS PASSED!")
+    print("\nALL EXTRA TOOL FINAL CHECKS PASSED!")
     return 0
 
 

@@ -469,7 +469,8 @@ async def api_save_word_edit(
     try:
         pdf_path, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
         out_path = job_dir / "out_edited.pdf"
-        res = pdf_engine.save_word_edited_pdf(
+        res = await asyncio.to_thread(
+            pdf_engine.save_word_edited_pdf,
             pdf_path,
             out_path,
             mode=mode,
@@ -610,7 +611,7 @@ async def api_pdf_compress(file: UploadFile = File(...), level: str = Form("bala
     try:
         pdf_path, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
         out_path = job_dir / "out_compressed.pdf"
-        res = pdf_engine.compress_pdf(pdf_path, out_path, level=level, password=password or None)
+        res = await asyncio.to_thread(pdf_engine.compress_pdf, pdf_path, out_path, level=level, password=password or None)
         return _job_response(job_id, out_path, f"{safe_stem(name)}_compressed.pdf", res)
     except Exception as exc:
         delete_job_dir(job_id)
@@ -822,7 +823,8 @@ async def api_pdf_redact(
     try:
         pdf_path, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
         out_path = job_dir / "out_redacted.pdf"
-        res = pdf_engine.apply_true_redactions(
+        res = await asyncio.to_thread(
+            pdf_engine.apply_true_redactions,
             pdf_path, out_path,
             boxes=json.loads(boxes),
             terms=json.loads(terms),
@@ -881,7 +883,7 @@ async def api_pdf_compare(file_a: UploadFile = File(...), file_b: UploadFile = F
         pa, na, _ = await save_upload_safe(file_a, job_dir, allowed_exts={".pdf"}, prefix="a_")
         pb, nb, _ = await save_upload_safe(file_b, job_dir, allowed_exts={".pdf"}, prefix="b_")
         out_diff = job_dir / "out_diff.pdf"
-        res = pdf_engine.compare_pdfs(pa, pb, out_diff_pdf=out_diff)
+        res = await asyncio.to_thread(pdf_engine.compare_pdfs, pa, pb, out_diff_pdf=out_diff)
         return _job_response(job_id, out_diff, f"compare_{safe_stem(na)}_vs_{safe_stem(nb)}.pdf", res)
     except Exception as exc:
         delete_job_dir(job_id)
@@ -904,7 +906,8 @@ async def api_ocr(
         src_path, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"} | IMAGE_EXTENSIONS)
         out_pdf = job_dir / "out_ocr.pdf"
         if src_path.suffix.lower() == ".pdf":
-            res = ocr_engine.ocr_pdf_to_searchable(
+            res = await asyncio.to_thread(
+                ocr_engine.ocr_pdf_to_searchable,
                 src_path,
                 out_pdf,
                 dpi=dpi,
@@ -914,7 +917,7 @@ async def api_ocr(
                 page_range=page_range,
             )
         else:
-            res = ocr_engine.ocr_image_file(src_path, out_pdf, enhance=enhance, deskew=deskew)
+            res = await asyncio.to_thread(ocr_engine.ocr_image_file, src_path, out_pdf, enhance=enhance, deskew=deskew)
             res.pop("boxes", None)
         return _job_response(job_id, out_pdf, f"{safe_stem(name)}_ocr.pdf", res)
     except Exception as exc:
@@ -945,7 +948,7 @@ async def api_pdf_translate(
     try:
         pdf_path, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
         out_path = job_dir / "out_translated.pdf"
-        res = translate_engine.translate_pdf(pdf_path, out_path, target_lang=target_lang, source_lang=source_lang)
+        res = await asyncio.to_thread(translate_engine.translate_pdf, pdf_path, out_path, target_lang=target_lang, source_lang=source_lang)
         return _job_response(job_id, out_path, f"{safe_stem(name)}_{target_lang}.pdf", res)
     except Exception as exc:
         delete_job_dir(job_id)
@@ -985,7 +988,7 @@ async def api_convert(
             dl_name = f"{stem}.{tf}"
 
         out_path = job_dir / f"out_converted{out_ext}"
-        res = convert_engine.universal_convert(src_path, out_path, tf, options=opts)
+        res = await asyncio.to_thread(convert_engine.universal_convert, src_path, out_path, tf, options=opts)
         return _job_response(job_id, out_path, dl_name, res)
     except Exception as exc:
         delete_job_dir(job_id)
@@ -1020,7 +1023,8 @@ async def api_images_to_pdf(
     try:
         saved = await save_batch_uploads(files, job_dir, allowed_exts=IMAGE_EXTENSIONS)
         out_path = job_dir / "out_images.pdf"
-        res = convert_engine.images_to_pdf(
+        res = await asyncio.to_thread(
+            convert_engine.images_to_pdf,
             [s[0] for s in saved], out_path,
             page_size=page_size, orientation=orientation, margin=margin,
             scan_enhance=scan_enhance or None, deskew=deskew,
@@ -1032,18 +1036,45 @@ async def api_images_to_pdf(
 
 
 @app.post("/api/workflow")
-async def api_workflow(file: UploadFile = File(...), steps: str = Form(...), password: str = Form("")):
+async def api_workflow(
+    file: UploadFile = File(...),
+    steps: str = Form(...),
+    password: str = Form(""),
+    output_format: str = Form("pdf"),
+):
     job_id, job_dir = create_job_dir()
     try:
         pdf_path, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
-        final_pdf, report = workflow_engine.run_workflow(pdf_path, job_dir, json.loads(steps), password=password or None)
-        return _job_response(job_id, final_pdf, f"{safe_stem(name)}_workflow.pdf", {"steps_completed": len(report), "report": report})
+        fmt = (output_format or "pdf").strip().lower().lstrip(".")
+        final_out, report = await asyncio.to_thread(
+            workflow_engine.run_workflow,
+            pdf_path,
+            job_dir,
+            json.loads(steps),
+            password=password or None,
+            output_format=fmt,
+        )
+        stem = safe_stem(name)
+        if fmt == "pdf":
+            dl_name = f"{stem}_workflow.pdf"
+        elif fmt in {"png", "jpg", "webp", "tiff"}:
+            dl_name = f"{stem}_workflow_{fmt}.zip"
+        elif fmt == "pdfa":
+            dl_name = f"{stem}_workflow_pdfa.pdf"
+        else:
+            dl_name = f"{stem}_workflow.{fmt}"
+        return _job_response(
+            job_id,
+            final_out,
+            dl_name,
+            {"steps_completed": len(report), "output_format": fmt.upper(), "report": report},
+        )
     except Exception as exc:
         delete_job_dir(job_id)
         _handle_pdf_err(exc)
 
 
-# ---------------- JELLYKIT & IHATEPDF EXTENDED FEATURES ---------------- #
+# ---------------- EXTENDED PDF & DOCUMENT FEATURES ---------------- #
 
 @app.post("/api/pdf/alternate-mix")
 async def api_alternate_mix(file_a: UploadFile = File(...), file_b: UploadFile = File(...), reverse_b: bool = Form(False)):
@@ -1291,7 +1322,7 @@ async def api_deep_inspect(file: UploadFile = File(...)):
     job_id, job_dir = create_job_dir()
     try:
         p, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
-        res = pdf_extras.deep_inspect_pdf(p)
+        res = await asyncio.to_thread(pdf_extras.deep_inspect_pdf, p)
         return {"ok": True, "filename": name, "report": res}
     except Exception as exc:
         _handle_pdf_err(exc)
@@ -1337,7 +1368,7 @@ async def api_target_compress(file: UploadFile = File(...), target_kb: int = For
     try:
         p, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
         out_path = job_dir / "out_target.pdf"
-        res = pdf_extras.compress_pdf_target_size(p, out_path, target_kb=max(20, min(50000, target_kb)))
+        res = await asyncio.to_thread(pdf_extras.compress_pdf_target_size, p, out_path, target_kb=max(20, min(50000, target_kb)))
         return _job_response(job_id, out_path, f"{safe_stem(name)}_{target_kb}kb.pdf", res)
     except Exception as exc:
         delete_job_dir(job_id)
@@ -1351,7 +1382,7 @@ async def api_long_image(file: UploadFile = File(...), fmt: str = Form("png"), d
         p, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
         ext = "jpg" if fmt.lower() in {"jpg", "jpeg"} else fmt.lower()
         out_path = job_dir / f"out_long.{ext}"
-        res = pdf_extras.pdf_to_long_image(p, out_path, fmt=ext, dpi=dpi)
+        res = await asyncio.to_thread(pdf_extras.pdf_to_long_image, p, out_path, fmt=ext, dpi=dpi)
         return _job_response(job_id, out_path, f"{safe_stem(name)}_long.{ext}", res)
     except Exception as exc:
         delete_job_dir(job_id)
@@ -1405,7 +1436,7 @@ async def api_resume(payload: str = Form(...)):
     try:
         data = json.loads(payload)
         out_path = job_dir / "out_resume.pdf"
-        res = resume_engine.generate_resume_pdf(data, out_path)
+        res = await asyncio.to_thread(resume_engine.generate_resume_pdf, data, out_path)
         name_val = (data.get("basics") or {}).get("name") or data.get("name") or "cv"
         return _job_response(job_id, out_path, f"resume_{safe_stem(str(name_val))}.pdf", res)
     except Exception as exc:
@@ -1418,6 +1449,22 @@ async def api_resume_tailor_skills(payload: dict[str, Any] = Body(...)):
     from backend import resume_engine
     try:
         res = resume_engine.tailor_skills_with_gemini(payload)
+        return JSONResponse({"ok": True, **res})
+    except PermissionError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        detail = str(exc)
+        status = 503 if "not configured" in detail.lower() else 502
+        raise HTTPException(status_code=status, detail=detail) from exc
+    except Exception as exc:
+        _handle_pdf_err(exc)
+
+
+@app.post("/api/resume/optimize-ats")
+async def api_resume_optimize_ats(payload: dict[str, Any] = Body(...)):
+    from backend import resume_engine
+    try:
+        res = resume_engine.optimize_resume_ats_with_gemini(payload)
         return JSONResponse({"ok": True, **res})
     except PermissionError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
@@ -1457,11 +1504,21 @@ async def api_rag_upload(
     job_id, job_dir = create_job_dir()
     try:
         consent_bool = str(consent).strip().lower() in {"1", "true", "yes", "on"}
-        p, name, _ = await save_upload_safe(file, job_dir, allowed_exts={".pdf"})
+        rag_allowed = {
+            ".pdf", ".docx", ".docm", ".xlsx", ".xlsm", ".csv", ".tsv",
+            ".pptx", ".pptm", ".txt", ".md", ".markdown", ".html", ".htm",
+            ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff",
+        }
+        p, name, _ = await save_upload_safe(file, job_dir, allowed_exts=rag_allowed)
+        pdf_for_rag = p
+        if p.suffix.lower() != ".pdf":
+            converted_pdf = job_dir / f"{safe_stem(Path(name).stem)}_rag.pdf"
+            await asyncio.to_thread(convert_engine.universal_convert, p, converted_pdf, "pdf")
+            pdf_for_rag = converted_pdf
         sid = session_id.strip() or None
         res = await asyncio.to_thread(
             rag_engine.index_pdf_for_session,
-            p,
+            pdf_for_rag,
             name,
             consent_bool,
             sid,
@@ -1519,7 +1576,7 @@ def api_rag_delete_session(session_id: str):
         _handle_pdf_err(exc)
 
 
-# ---------------- DESIGNCRAFT BOOK MAKER ---------------- #
+# ---------------- BOOK MAKER STUDIO ---------------- #
 
 @app.post("/api/book/export-pdf")
 async def api_book_export_pdf(payload: dict[str, Any] = Body(...)):
@@ -1528,7 +1585,7 @@ async def api_book_export_pdf(payload: dict[str, Any] = Body(...)):
     try:
         title_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", str(payload.get("title") or "book")).strip("_")[:60] or "book"
         out_path = job_dir / f"{title_slug}.pdf"
-        res = book_engine.generate_book_pdf(payload, out_path)
+        res = await asyncio.to_thread(book_engine.generate_book_pdf, payload, out_path)
         return _job_response(job_id, out_path, f"{title_slug}.pdf", res)
     except Exception as exc:
         delete_job_dir(job_id)

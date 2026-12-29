@@ -34,6 +34,11 @@ const App = {
     el.querySelectorAll("[data-spot]").forEach((b) => {
       b.addEventListener("click", () => this.openTool(b.dataset.spot, this.stagedFiles));
     });
+    const ragBtn = document.getElementById("btnOpenRagAssistant");
+    if (ragBtn && !ragBtn._bound) {
+      ragBtn._bound = true;
+      ragBtn.addEventListener("click", () => this.openTool("rag-doc-assistant", this.stagedFiles));
+    }
   },
 
   renderMegaMenu() {
@@ -145,7 +150,7 @@ const App = {
       }
     });
 
-    // Global Drag & Drop anywhere in window -> Filee Radial Donut Menu!
+    // Global Drag & Drop anywhere in window -> Radial Donut Menu!
     let dragDepth = 0;
     const overlay = document.getElementById("globalDragOverlay");
     window.addEventListener("dragenter", (e) => {
@@ -189,6 +194,11 @@ const App = {
       else this.toast("Drop or pick a file first to switch formats with the Radial Menu.", "info");
     });
     document.getElementById("btnClearRecent").addEventListener("click", () => {
+      for (const it of this.recentItems) {
+        if (it.isLocal && it.url && it.url.startsWith("blob:")) {
+          try { URL.revokeObjectURL(it.url); } catch (_) {}
+        }
+      }
       this.recentItems = [];
       this.renderRecent();
     });
@@ -254,6 +264,8 @@ const App = {
     const grid = document.getElementById("toolsGrid");
     const spot = document.getElementById("bentoSpotlight");
     if (spot) spot.classList.toggle("hidden", Boolean(this.searchQuery) || this.activeCategory !== "all");
+    const ragSpot = document.getElementById("ragDocFeatureCard");
+    if (ragSpot) ragSpot.classList.toggle("hidden", Boolean(this.searchQuery) || this.activeCategory !== "all");
     const q = this.searchQuery;
     const filtered = window.FOLIOLAB_TOOLS.filter((t) => {
       const catOk = this.activeCategory === "all" || t.category === this.activeCategory;
@@ -275,6 +287,7 @@ const App = {
             </div>
             <h3>${this.esc(t.title)}</h3>
             <p>${this.esc(t.desc)}</p>
+            ${t.cta ? `<span class="tool-card-cta">${this.esc(t.cta)}</span>` : ""}
           </button>`;
       })
       .join("");
@@ -285,6 +298,7 @@ const App = {
 
   showHome() {
     this.activeTool = null;
+    document.body.classList.remove("rds-studio-open");
     document.getElementById("viewTool").classList.add("hidden");
     document.getElementById("viewHome").classList.remove("hidden");
     this.refreshPrivacyBadge();
@@ -294,6 +308,7 @@ const App = {
     const tool = window.FOLIOLAB_TOOLS.find((t) => t.id === toolId);
     if (!tool) return;
     this.activeTool = tool;
+    document.body.classList.toggle("rds-studio-open", toolId === "rag-doc-assistant");
     document.getElementById("viewHome").classList.add("hidden");
     document.getElementById("viewTool").classList.remove("hidden");
     const pal = window.TOOL_LOGOS.palette(tool);
@@ -316,13 +331,14 @@ const App = {
     if (toolId === "book-maker") return window.BookMaker.mountBookMaker(ws, this);
     if (toolId === "invoice-maker") return window.ExtrasUI.mountInvoice(ws, this);
     if (toolId === "html-to-pdf") return this.mountHtmlRaw(ws);
-    if (toolId === "image-studio") return window.JellykitSuite.mountImageStudio(ws);
-    if (toolId === "text-lab") return window.JellykitSuite.mountTextLab(ws);
-    if (toolId === "dev-lab") return window.JellykitSuite.mountDevLab(ws);
-    if (toolId === "security-lab") return window.JellykitSuite.mountSecurityLab(ws);
-    if (toolId === "design-lab") return window.JellykitSuite.mountDesignLab(ws);
-    if (toolId === "utilities-lab") return window.JellykitSuite.mountUtilitiesLab(ws);
+    if (toolId === "image-studio") return window.UtilitySuite.mountImageStudio(ws);
+    if (toolId === "text-lab") return window.UtilitySuite.mountTextLab(ws);
+    if (toolId === "dev-lab") return window.UtilitySuite.mountDevLab(ws);
+    if (toolId === "security-lab") return window.UtilitySuite.mountSecurityLab(ws);
+    if (toolId === "design-lab") return window.UtilitySuite.mountDesignLab(ws);
+    if (toolId === "utilities-lab") return window.UtilitySuite.mountUtilitiesLab(ws);
     if (toolId === "resume-builder") return window.ResumeStudio.mountResumeStudio(ws, this);
+    if (toolId === "rag-doc-assistant") return window.RagDocStudio.mount(ws, this, initialFiles);
 
     // Filter compatible pre-staged files
     const compatible = initialFiles.filter((f) => this._isCompatible(f, tool.accept));
@@ -748,10 +764,17 @@ const App = {
     dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag-over"); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
     ws.querySelector("#tlClear").addEventListener("click", () => { files = []; pvJobId = null; pvFileKey = ""; renderQueue(); renderOpts(); if (pvBox) pvBox.classList.add("hidden"); });
 
-    ws.querySelector("#tlRun").addEventListener("click", async () => {
+    const runBtn = ws.querySelector("#tlRun");
+    let tlBusy = false;
+    runBtn.addEventListener("click", async () => {
+      if (tlBusy) return;
       const st = ws.querySelector("#tlStatus");
       if (!files.length) { st.innerHTML = `<div class="error-card">Please add at least one compatible file first.</div>`; return; }
 
+      tlBusy = true;
+      runBtn.disabled = true;
+      const origRunLabel = runBtn.textContent;
+      runBtn.textContent = "Processing…";
       st.innerHTML = `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill" id="tlBar"></div></div><div class="progress-meta"><span id="tlMsg">Starting…</span><span id="tlPct">0%</span></div></div>`;
       const setProg = (pct, msg) => {
         const b = ws.querySelector("#tlBar"), m = ws.querySelector("#tlMsg"), p = ws.querySelector("#tlPct");
@@ -828,14 +851,16 @@ const App = {
           return;
         }
 
-        // Batch-capable single-file server tools
+        // Batch-capable single-file server tools (per-file error isolation so one bad file never drops others)
         const results = [];
+        const batchErrors = [];
         for (let i = 0; i < files.length; i++) {
           const f = files[i];
           const prefix = files.length > 1 ? `[${i + 1}/${files.length}] ${f.name}: ` : "";
-          const fd = new FormData();
-          fd.append("file", f);
-          let endpoint = "";
+          try {
+            const fd = new FormData();
+            fd.append("file", f);
+            let endpoint = "";
 
           if (tool.id === "compress") {
             endpoint = "/api/pdf/compress";
@@ -998,17 +1023,29 @@ const App = {
           const res = await window.FolioAPI.postForm(endpoint, fd, (pct, msg) => setProg(pct, prefix + msg));
           results.push(res);
           this.addRecent(res.filename, tool.title, res.size_bytes, res.download_url, res.job_id, false);
+          } catch (itemErr) {
+            if (files.length === 1) throw itemErr;
+            batchErrors.push({ name: f.name, error: itemErr.message || "Failed" });
+          }
         }
 
-        if (results.length === 1) {
+        if (!results.length && batchErrors.length) {
+          throw new Error(batchErrors.map((e) => `${e.name}: ${e.error}`).join(" | "));
+        }
+        if (results.length === 1 && !batchErrors.length) {
           this.renderServerResult(st, results[0], tool.title);
         } else {
-          st.innerHTML = results.map((r) => `<div class="result-card" style="margin-top:10px;"><div class="result-head"><span class="result-title">${this.esc(r.filename)}</span><div class="result-actions"><a class="btn btn-primary btn-sm" href="${r.download_url}" download="${this.esc(r.filename)}">Download (${window.FolioAPI.formatBytes(r.size_bytes)})</a><button type="button" class="btn btn-ghost btn-sm" data-del-job="${r.job_id}">Delete Now</button></div></div></div>`).join("");
+          const errHtml = batchErrors.map((e) => `<div class="error-card" style="margin-top:8px;"><strong>${this.esc(e.name)}:</strong> ${this.esc(e.error)}</div>`).join("");
+          st.innerHTML = results.map((r) => `<div class="result-card" style="margin-top:10px;"><div class="result-head"><span class="result-title">${this.esc(r.filename)}</span><div class="result-actions"><a class="btn btn-primary btn-sm" href="${r.download_url}" download="${this.esc(r.filename)}">Download (${window.FolioAPI.formatBytes(r.size_bytes)})</a><button type="button" class="btn btn-ghost btn-sm" data-del-job="${r.job_id}">Delete Now</button></div></div></div>`).join("") + errHtml;
           this._wireDeleteButtons(st);
         }
         this.refreshPrivacyBadge();
       } catch (err) {
         st.innerHTML = `<div class="error-card"><strong>Error:</strong> ${this.esc(err.message)}</div>`;
+      } finally {
+        tlBusy = false;
+        runBtn.disabled = false;
+        runBtn.textContent = origRunLabel;
       }
     });
 
@@ -1062,6 +1099,7 @@ const App = {
         ${verifiedBanner}
         <div class="result-stats">${pills}<span class="stat-pill">Size: <strong>${window.FolioAPI.formatBytes(res.size_bytes)}</strong></span></div>
         ${summary.note ? `<div class="muted" style="font-size:.82rem;margin-bottom:10px;">${this.esc(summary.note)}</div>` : ""}
+        ${summary.warning ? `<div class="error-card" style="margin-bottom:10px;">${this.esc(summary.warning)}</div>` : ""}
         <div class="result-actions">
           <a class="btn btn-primary btn-md" href="${res.download_url}" download="${this.esc(res.filename)}">Download</a>
           <button type="button" class="btn btn-ghost btn-sm" data-del-job="${res.job_id}">Delete Now</button>

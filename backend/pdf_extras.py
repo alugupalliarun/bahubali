@@ -1,4 +1,4 @@
-"""Extended PDF tools inspired by Jellykit & iHatePDF reverse-engineering:
+"""Extended PDF & document utilities for Bahubali:
 Alternate/Mix, Split (Half/Size/Text/Bookmarks), Flip, N-up, Booklet, Resize/Margins,
 Bates Numbering, Headers & Footers, Invert/Sepia/Contrast, PDF→EPUB, Invoice Generator,
 Attachments Extractor, Structure/Font/Size/Privacy Risk Inspector, Redaction Checker,
@@ -113,30 +113,41 @@ def split_pdf_half(pdf_path: Path, out_path: Path, orientation: str = "vertical"
 
 
 def split_pdf_by_size(pdf_path: Path, out_dir: Path, max_mb: float = 1.0) -> list[Path]:
-    """Split a PDF into multiple PDFs each roughly under max_mb MB."""
+    """Split a PDF into multiple PDFs each roughly under max_mb MB (O(N) page sizing instead of O(N^2) re-saves)."""
     src = open_pdf_safe(pdf_path)
     limit = max(50_000, int(max_mb * 1024 * 1024))
     outputs: list[Path] = []
     try:
-        cur = pymupdf.open()
-        part = 1
+        # Estimate each page's standalone byte weight once so 100+ page PDFs stay fast
+        page_est: list[int] = []
         for i in range(len(src)):
-            cur.insert_pdf(src, from_page=i, to_page=i)
-            est = len(cur.tobytes(deflate=True))
-            if est > limit and len(cur) > 1:
-                cur.delete_page(len(cur) - 1)
-                fp = out_dir / f"part_{part:02d}.pdf"
-                cur.save(str(fp), garbage=3, deflate=True)
-                cur.close()
-                outputs.append(fp)
-                part += 1
-                cur = pymupdf.open()
-                cur.insert_pdf(src, from_page=i, to_page=i)
-        if len(cur) > 0:
+            one = pymupdf.open()
+            one.insert_pdf(src, from_page=i, to_page=i)
+            page_est.append(max(2048, len(one.tobytes(deflate=True))))
+            one.close()
+
+        groups: list[list[int]] = []
+        cur_group: list[int] = []
+        cur_est = 0
+        for i, est in enumerate(page_est):
+            if cur_group and cur_est + est > limit:
+                groups.append(cur_group)
+                cur_group = [i]
+                cur_est = est
+            else:
+                cur_group.append(i)
+                cur_est += est
+        if cur_group:
+            groups.append(cur_group)
+
+        for part, pgs in enumerate(groups, 1):
+            out = pymupdf.open()
+            for pi in pgs:
+                out.insert_pdf(src, from_page=pi, to_page=pi)
             fp = out_dir / f"part_{part:02d}.pdf"
-            cur.save(str(fp), garbage=3, deflate=True)
+            out.save(str(fp), garbage=3, deflate=True)
+            out.close()
             outputs.append(fp)
-        cur.close()
         return outputs
     finally:
         src.close()
@@ -682,7 +693,7 @@ def chat_search_pdf(pdf_path: Path, question: str, top_k: int = 4) -> dict[str, 
     }
 
 
-# ---------------- JELLYKIT.NET EXTRA PDF & OFFICE ENGINES ---------------- #
+# ---------------- EXTRA PDF & OFFICE ENGINES ---------------- #
 
 def compress_pdf_target_size(pdf_path: Path, out_path: Path, target_kb: int = 500) -> dict[str, Any]:
     """Shrink PDF toward an exact KB target using binary-search DPI + JPEG quality."""
@@ -778,7 +789,11 @@ def scrub_office_metadata(src_path: Path, out_path: Path) -> dict[str, Any]:
     """Scrub author, company, timestamps, comments & revision metadata from DOCX/XLSX/PPTX OOXML ZIP."""
     removed: list[str] = []
     dropped_paths: set[str] = set()
-    with zipfile.ZipFile(src_path, "r") as zin:
+    try:
+        zin_ctx = zipfile.ZipFile(src_path, "r")
+    except zipfile.BadZipFile as exc:
+        raise ValueError("File is not a valid Office OOXML document (.docx/.xlsx/.pptx).") from exc
+    with zin_ctx as zin:
         for item in zin.infolist():
             low = item.filename.lower()
             if any(skip in low for skip in ("docprops/custom.xml", "docprops/thumbnail", "comments.xml", "comments", "revision")):

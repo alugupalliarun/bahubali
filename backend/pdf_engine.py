@@ -760,34 +760,35 @@ def watermark_pdf(
                     box = pymupdf.Rect(cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2)
                 page.insert_image(box, stream=buf.getvalue(), overlay=True)
             else:
+                wm_text = _safe_pdf_text(str(text or "CONFIDENTIAL"), "helv")
                 if position == "tile":
+                    tile_fs = max(12, min(48, font_size * 0.55))
                     for y in range(60, int(rect.height), 190):
                         for x in range(40, int(rect.width), 220):
                             page.insert_text(
                                 pymupdf.Point(x, y),
-                                text,
-                                fontsize=max(12, min(48, font_size * 0.55)),
+                                wm_text,
+                                fontsize=tile_fs,
                                 fontname="helv",
                                 color=rgb,
                                 fill_opacity=alpha,
-                                rotate=0 if angle % 90 == 0 else 0,
-                                morph=(pymupdf.Point(x, y), pymupdf.Matrix(angle)),
+                                morph=(pymupdf.Point(x, y), pymupdf.Matrix(angle)) if angle else None,
                             )
                 else:
+                    tw = pymupdf.get_text_length(wm_text, fontname="helv", fontsize=font_size)
                     if position == "top-left":
-                        pt = pymupdf.Point(48, 80)
+                        pt = pymupdf.Point(36, 36 + font_size)
                     elif position == "top-right":
-                        pt = pymupdf.Point(rect.width - 220, 80)
+                        pt = pymupdf.Point(max(24, rect.width - tw - 36), 36 + font_size)
                     elif position == "bottom-left":
-                        pt = pymupdf.Point(48, rect.height - 50)
+                        pt = pymupdf.Point(36, rect.height - 36)
                     elif position == "bottom-right":
-                        pt = pymupdf.Point(rect.width - 220, rect.height - 50)
+                        pt = pymupdf.Point(max(24, rect.width - tw - 36), rect.height - 36)
                     else:
-                        est_w = len(text) * font_size * 0.28
-                        pt = pymupdf.Point(rect.width / 2 - est_w, rect.height / 2 + font_size * 0.2)
+                        pt = pymupdf.Point(max(12, (rect.width - tw) / 2), rect.height / 2 + font_size * 0.25)
                     page.insert_text(
                         pt,
-                        text,
+                        wm_text,
                         fontsize=font_size,
                         fontname="helv",
                         color=rgb,
@@ -849,7 +850,7 @@ def protect_pdf(
 ) -> dict[str, Any]:
     if not user_password:
         raise ValueError("Please provide a password to encrypt the PDF.")
-    doc = pymupdf.open(str(pdf_path))
+    doc = open_pdf_safe(pdf_path)
     try:
         perms = pymupdf.PDF_PERM_ACCESSIBILITY
         if allow_print:
@@ -1018,8 +1019,10 @@ def convert_to_pdfa(pdf_path: Path, out_path: Path, title: str = "", password: s
             redact_images=0,
             clean_pages=True,
         )
-        doc_title = (title or (doc.metadata or {}).get("title") or pdf_path.stem).replace("<", "").replace(">", "")
-        doc.set_metadata({"title": doc_title, "producer": "Bahubali PDF/A-2b Archival Export"})
+        import html as _html_esc
+        raw_title = title or (doc.metadata or {}).get("title") or pdf_path.stem
+        doc_title = _html_esc.escape(str(raw_title), quote=True)
+        doc.set_metadata({"title": str(raw_title), "producer": "Bahubali PDF/A-2b Archival Export"})
         xmp = f"""<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -1133,6 +1136,21 @@ def apply_true_redactions(
                 for rect in rects:
                     # Slight expansion prevents subpixel glyph fringes
                     exp = pymupdf.Rect(rect.x0 - 0.8, rect.y0 - 0.8, rect.x1 + 0.8, rect.y1 + 0.8)
+                    for link in list(page.get_links()):
+                        if pymupdf.Rect(link.get("from", (0, 0, 0, 0))).intersects(exp):
+                            page.delete_link(link)
+                    for an in list(page.annots() or []):
+                        if an.rect.intersects(exp):
+                            try:
+                                page.delete_annot(an)
+                            except Exception:
+                                pass
+                    for wg in list(page.widgets() or []):
+                        if wg.rect.intersects(exp):
+                            try:
+                                page.delete_widget(wg)
+                            except Exception:
+                                pass
                     page.add_redact_annot(exp, fill=rgb)
                     applied_count += 1
                     pages_touched.add(i + 1)
@@ -1160,11 +1178,25 @@ def apply_true_redactions(
             under = page.get_text("text", clip=rect).strip()
             for token in re.findall(r"\S{4,}", under)[:25]:
                 redacted_terms_to_verify.add(token)
-            # Remove clickable links overlapping redaction box
+            # Remove clickable links, annotations, and widget values overlapping redaction box
             for link in list(page.get_links()):
                 lrect = pymupdf.Rect(link.get("from", (0, 0, 0, 0)))
                 if lrect.intersects(rect):
                     page.delete_link(link)
+            for an in list(page.annots() or []):
+                if an.rect.intersects(rect):
+                    try:
+                        page.delete_annot(an)
+                    except Exception:
+                        pass
+            for wg in list(page.widgets() or []):
+                if wg.rect.intersects(rect):
+                    try:
+                        if wg.field_value:
+                            redacted_terms_to_verify.add(str(wg.field_value).strip())
+                        page.delete_widget(wg)
+                    except Exception:
+                        pass
             page.add_redact_annot(rect, fill=rgb)
             applied_count += 1
             pages_touched.add(pnum)
@@ -1214,7 +1246,7 @@ def apply_true_redactions(
             if len(t) >= 4 and t.lower() in full_after:
                 leaked_terms.append(t)
         raw_bytes = out_path.read_bytes().lower()
-        for t in sorted(term_list):
+        for t in sorted(redacted_terms_to_verify):
             if len(t) >= 4 and t.lower().encode("utf-8", "ignore") in raw_bytes:
                 raw_leaks.append(t)
     finally:
@@ -1658,6 +1690,13 @@ def apply_edit_operations(
                     raw = base64.b64decode(data_url.split(",", 1)[1])
                 else:
                     continue
+                if len(raw) > 15 * 1024 * 1024:
+                    raise ValueError("Inserted image exceeds 15 MB limit.")
+                try:
+                    with Image.open(io.BytesIO(raw)) as check_im:
+                        check_im.verify()
+                except Exception as exc:
+                    raise ValueError("Inserted image data is invalid or corrupted.") from exc
                 rect = pymupdf.Rect(
                     float(op["x0"]) / 100.0 * r.width,
                     float(op["y0"]) / 100.0 * r.height,

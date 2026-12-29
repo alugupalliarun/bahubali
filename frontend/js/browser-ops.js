@@ -2,6 +2,17 @@
  * Uses self-hosted pdf-lib.min.js, jszip.min.js, and HTML5 Canvas. */
 
 window.BrowserOps = {
+  _friendlyError(err, filename = "PDF") {
+    const msg = String((err && err.message) || err || "");
+    if (/encrypted/i.test(msg)) {
+      return `"${filename}" is password-protected. Please unlock it with Unlock PDF first.`;
+    }
+    if (/invalid pdf|failed to parse|no pdf header|corrupt/i.test(msg)) {
+      return `"${filename}" appears corrupted or unreadable. Try Repair PDF first.`;
+    }
+    return msg || `Could not process "${filename}".`;
+  },
+
   parsePageSpec(spec, total) {
     const raw = (spec || "").trim().toLowerCase();
     if (!raw || raw === "all") return Array.from({ length: total }, (_, i) => i);
@@ -39,7 +50,12 @@ window.BrowserOps = {
     for (let i = 0; i < files.length; i++) {
       onProgress && onProgress(Math.round((i / files.length) * 90), `Merging ${files[i].name} (${i + 1}/${files.length})…`);
       const bytes = await files[i].arrayBuffer();
-      const src = await PDFDocument.load(bytes, { ignoreEncryption: false });
+      let src;
+      try {
+        src = await PDFDocument.load(bytes, { ignoreEncryption: false });
+      } catch (err) {
+        throw new Error(this._friendlyError(err, files[i].name));
+      }
       const copied = await merged.copyPages(src, src.getPageIndices());
       copied.forEach((p) => merged.addPage(p));
     }
@@ -57,7 +73,12 @@ window.BrowserOps = {
     const { PDFDocument, degrees } = window.PDFLib;
     onProgress && onProgress(25, "Reading PDF locally…");
     const bytes = await file.arrayBuffer();
-    const doc = await PDFDocument.load(bytes);
+    let doc;
+    try {
+      doc = await PDFDocument.load(bytes);
+    } catch (err) {
+      throw new Error(this._friendlyError(err, file.name));
+    }
     const indices = this.parsePageSpec(pageSpec, doc.getPageCount());
     indices.forEach((idx) => {
       const p = doc.getPage(idx);
@@ -79,7 +100,12 @@ window.BrowserOps = {
     const { PDFDocument } = window.PDFLib;
     onProgress && onProgress(25, "Reading PDF locally…");
     const bytes = await file.arrayBuffer();
-    const src = await PDFDocument.load(bytes);
+    let src;
+    try {
+      src = await PDFDocument.load(bytes);
+    } catch (err) {
+      throw new Error(this._friendlyError(err, file.name));
+    }
     const total = src.getPageCount();
     const toRemove = new Set(this.parsePageSpec(pageSpec, total));
     const keep = Array.from({ length: total }, (_, i) => i).filter((i) => !toRemove.has(i));
@@ -102,7 +128,12 @@ window.BrowserOps = {
     const { PDFDocument } = window.PDFLib;
     onProgress && onProgress(25, "Reading PDF locally…");
     const bytes = await file.arrayBuffer();
-    const src = await PDFDocument.load(bytes);
+    let src;
+    try {
+      src = await PDFDocument.load(bytes);
+    } catch (err) {
+      throw new Error(this._friendlyError(err, file.name));
+    }
     const total = src.getPageCount();
     const pick = this.parsePageSpec(pageSpec, total);
     const out = await PDFDocument.create();
@@ -123,7 +154,12 @@ window.BrowserOps = {
     const { PDFDocument } = window.PDFLib;
     onProgress && onProgress(20, "Loading PDF locally…");
     const bytes = await file.arrayBuffer();
-    const src = await PDFDocument.load(bytes);
+    let src;
+    try {
+      src = await PDFDocument.load(bytes);
+    } catch (err) {
+      throw new Error(this._friendlyError(err, file.name));
+    }
     const total = src.getPageCount();
     const stem = file.name.replace(/\.[^.]+$/, "");
     const groups = [];
@@ -197,9 +233,9 @@ window.BrowserOps = {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(bitmap, 0, 0);
       const isPng = file.type === "image/png";
-      const dataUrl = canvas.toDataURL(isPng ? "image/png" : "image/jpeg", 0.92);
-      const res = await fetch(dataUrl);
-      const imgBytes = await res.arrayBuffer();
+      const imgBlob = await new Promise((resolve) => canvas.toBlob(resolve, isPng ? "image/png" : "image/jpeg", 0.92));
+      if (!imgBlob) throw new Error(`Could not encode "${file.name}" in this browser.`);
+      const imgBytes = await imgBlob.arrayBuffer();
       const embedded = isPng ? await pdfDoc.embedPng(imgBytes) : await pdfDoc.embedJpg(imgBytes);
 
       const dims = embedded.scale(1);
@@ -258,6 +294,9 @@ window.BrowserOps = {
       bitmap.close && bitmap.close();
       // Canvas re-encode automatically strips all EXIF/GPS metadata!
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+      if (!blob) {
+        throw new Error(`This browser does not support encoding ${ext.toUpperCase()} images. Try PNG, JPG, or WEBP.`);
+      }
       const stem = file.name.replace(/\.[^.]+$/, "");
       return { blob, name: `${stem}.${ext}`, width: w, height: h };
     };

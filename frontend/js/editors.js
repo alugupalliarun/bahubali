@@ -1,4 +1,4 @@
-/* Interactive Document Studios for Bahubali (Acrobat-inspired workspaces)
+/* Interactive Document Studios for Bahubali
  * - True Redact Studio (boxes + search + PII auto-detect + post-redaction verification)
  * - Visual Edit, Annotate & Sign Studio (draw/type/upload signature, true text-replace, ink, shapes, highlight, notes)
  * - Organize Pages Studio (drag-reorder thumbnails, rotate, duplicate, blank, delete)
@@ -420,7 +420,7 @@ window.Studios = {
       }
     };
 
-    // Sign & Draw state + Sejda-style Zoom & Utility Drawer state
+    // Sign & Draw state + Zoom & Utility Drawer state
     let drawMode = "signature";
     let ops = [];
     let undone = [];
@@ -444,7 +444,7 @@ window.Studios = {
     };
 
     root.innerHTML = `
-      <!-- SEJDA-STYLE CENTERED SEGMENTED TOP TOOLBAR -->
+      <!-- CENTERED SEGMENTED TOP TOOLBAR -->
       <div class="sejda-bar-wrap">
         <div class="sejda-bar" role="toolbar" aria-label="PDF Editor tools">
           <button type="button" class="sejda-tool active" data-sj="text" title="Edit existing PDF text directly">
@@ -517,7 +517,7 @@ window.Studios = {
         </div>
       </div>
 
-      <!-- SEJDA-STYLE COMPACT PER-PAGE ACTION STRIP -->
+      <!-- COMPACT PER-PAGE ACTION STRIP -->
       <div class="sejda-pagebar">
         <div class="sejda-pg-group sejda-pg-nav">
           <button type="button" class="sejda-mini sejda-nav-btn" id="sjPrevPg" title="Previous page">← Prev Page</button>
@@ -759,9 +759,9 @@ window.Studios = {
     // Pre-warm fonts cache without clobbering detected document fonts in #wdFont
     ensureFontsLoaded();
 
-    // Activate WordCraft-inspired tabbed ribbon, Outline, Ruler, Track Changes, Comments, TOC & Exports
-    if (window.WordCraftUI && typeof window.WordCraftUI.enhance === "function") {
-      window.WordCraftUI.enhance(wdPanel, wdEditor, wdSheet, { getFileName: () => (file ? file.name : "document") });
+    // Activate tabbed ribbon, Outline, Ruler, Track Changes, Comments, TOC & Exports
+    if (window.DocEditorUI && typeof window.DocEditorUI.enhance === "function") {
+      window.DocEditorUI.enhance(wdPanel, wdEditor, wdSheet, { getFileName: () => (file ? file.name : "document") });
     }
 
     const renderImageLayer = () => {
@@ -2922,6 +2922,35 @@ window.Studios = {
         <span class="wf-hint">Drag <strong>⋮⋮</strong> to reorder any step (e.g. 1 → 3, 3 → 2) or edit its action &amp; options below.</span>
       </div>
       <div id="wfSteps" class="wf-steps"></div>
+      <div class="wf-step wf-final-step" style="margin-top:12px;">
+        <div class="wf-step-head">
+          <span class="wf-num" title="Final step">→</span>
+          <strong>Final Step: Convert Output Format</strong>
+        </div>
+        <div class="wf-params">
+          <label class="wf-field wf-field-grow">
+            <span>Convert resulting PDF to</span>
+            <select id="wfOutputFormat" class="wf-select">
+              <option value="pdf" selected>Keep as PDF (.pdf)</option>
+              <option value="docx">Word Document (.docx)</option>
+              <option value="xlsx">Excel Spreadsheet (.xlsx)</option>
+              <option value="pptx">PowerPoint Slides (.pptx)</option>
+              <option value="md">Markdown (.md)</option>
+              <option value="html">HTML Web Page (.html)</option>
+              <option value="txt">Plain Text (.txt)</option>
+              <option value="csv">CSV Data (.csv)</option>
+              <option value="json">JSON Data (.json)</option>
+              <option value="png">PNG Images (.zip)</option>
+              <option value="jpg">JPG Images (.zip)</option>
+              <option value="webp">WEBP Images (.zip)</option>
+              <option value="tiff">TIFF Images (.zip)</option>
+              <option value="epub">E-Book (.epub)</option>
+              <option value="cbz">Comic Archive (.cbz)</option>
+              <option value="pdfa">PDF/A-2b Archival (.pdf)</option>
+            </select>
+          </label>
+        </div>
+      </div>
       <div class="action-bar">
         <button type="button" class="btn btn-primary btn-md" id="wfRun">Run Workflow Pipeline</button>
       </div>
@@ -3084,22 +3113,44 @@ window.Studios = {
       renderSteps();
     });
 
-    root.querySelector("#wfRun").addEventListener("click", async () => {
+    const wfRunBtn = root.querySelector("#wfRun");
+    let wfBusy = false;
+    wfRunBtn.addEventListener("click", async () => {
+      if (wfBusy) return;
       const st = root.querySelector("#wfStatus");
+      const outFmt = (root.querySelector("#wfOutputFormat")?.value || "pdf").toLowerCase();
       if (!file) { st.innerHTML = `<div class="error-card">Please upload a PDF first.</div>`; return; }
-      if (!steps.length) { st.innerHTML = `<div class="error-card">Add at least one step to run.</div>`; return; }
+      if (!steps.length && outFmt === "pdf") { st.innerHTML = `<div class="error-card">Add at least one step or pick a final conversion format.</div>`; return; }
       const missingPw = steps.find((s) => s.op === "protect" && !(s.params && String(s.params.password || "").trim()));
       if (missingPw) { st.innerHTML = `<div class="error-card">Please enter a password for the Protect step.</div>`; return; }
+      if (steps.some((s) => s.op === "protect") && outFmt !== "pdf" && outFmt !== "pdfa") {
+        st.innerHTML = `<div class="error-card">Cannot convert a password-protected PDF to .${this._esc(outFmt)}. Remove the Protect step or keep the final output as PDF.</div>`;
+        return;
+      }
       const fd = new FormData();
       fd.append("file", file);
       fd.append("steps", JSON.stringify(steps));
-      st.innerHTML = `<div class="muted" style="margin-top:12px;">Running ${steps.length} step(s)…</div>`;
+      fd.append("output_format", outFmt);
+      wfBusy = true;
+      wfRunBtn.disabled = true;
+      const origLbl = wfRunBtn.textContent;
+      wfRunBtn.textContent = "Running…";
+      st.innerHTML = `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill is-working" id="wfBar" style="width:4%"></div></div><div class="progress-meta"><span id="wfMsg">Running ${steps.length} step(s)${outFmt !== "pdf" ? ` → .${outFmt}` : ""}…</span><span id="wfPct">4%</span></div></div>`;
       try {
-        const res = await window.FolioAPI.postForm("/api/workflow", fd);
+        const res = await window.FolioAPI.postForm("/api/workflow", fd, (pct, msg) => {
+          const b = root.querySelector("#wfBar"), m = root.querySelector("#wfMsg"), p = root.querySelector("#wfPct");
+          if (b) { b.style.width = `${pct}%`; b.classList.toggle("is-working", pct > 0 && pct < 100); }
+          if (m) m.textContent = msg;
+          if (p) p.textContent = `${pct}%`;
+        });
         app.renderServerResult(st, res, "Workflow");
         app.addRecent(res.filename, "Workflow", res.size_bytes, res.download_url, res.job_id, false);
       } catch (err) {
         st.innerHTML = `<div class="error-card">${this._esc(err.message)}</div>`;
+      } finally {
+        wfBusy = false;
+        wfRunBtn.disabled = false;
+        wfRunBtn.textContent = origLbl;
       }
     });
 

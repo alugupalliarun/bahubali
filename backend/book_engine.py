@@ -1,4 +1,4 @@
-"""DesignCraft-inspired Book Layout & Publishing Engine for Bahubali.
+"""Book Layout & Publishing Engine for Bahubali.
 
 Supports:
 - Real book trim sizes (6x9, 5.5x8.5, 5x8, A5, A4, Letter, 8x8 Square)
@@ -662,7 +662,7 @@ def generate_book_pdf(payload: dict[str, Any], out_path: Path) -> dict[str, Any]
         "title": cfg["title"],
         "author": cfg["author"],
         "subject": cfg["subtitle"],
-        "creator": "Bahubali Book Maker (DesignCraft Layout Engine)",
+        "creator": "Bahubali Book Maker",
         "producer": "PyMuPDF",
     })
     toc_outline = []

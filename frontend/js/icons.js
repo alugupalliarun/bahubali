@@ -18,7 +18,7 @@ window.TOOL_LOGOS = {
     if (["jpg-to-pdf", "pdf-to-jpg", "extract-images", "image-convert"].includes(id)) return { bg: "#FEF3C7", fg: "#B45309" };
     if (["html-to-pdf", "pdf-to-md", "pdf-to-epub", "extract-text"].includes(id)) return { bg: "#EDE9FE", fg: "#6D28D9" };
     if (["unlock", "protect", "sign", "compare", "change-password", "privacy-scanner", "clean-metadata", "edit-metadata"].includes(id)) return { bg: "#E0E7FF", fg: "#4338CA" };
-    if (["summarize", "translate", "pdf-chat"].includes(id)) return { bg: "#F3E8FF", fg: "#7E22CE" };
+    if (["summarize", "translate", "pdf-chat", "rag-doc-assistant"].includes(id)) return { bg: "#F3E8FF", fg: "#7E22CE" };
     if (id === "book-maker") return { bg: "#FEF3C7", fg: "#781F27" };
     return { bg: "#EEF2FF", fg: "#4F46E5" };
   },
@@ -100,6 +100,7 @@ window.TOOL_LOGOS = {
       "summarize": `<path d="M4 6h16M4 11h12M4 16h8"/><circle cx="18" cy="16" r="2.5"/>`,
       "translate": `<path d="m4 6 8 0M8 4v2M6 6c0 4 2.5 7 6 8M10 6c0 3-2.5 6-6 8"/><path d="m13 20 3.5-9 3.5 9M14.3 17h4.4"/>`,
       "pdf-chat": `<path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.6-4.8A8 8 0 1 1 21 12z"/><path d="M9 10h6M9 14h4"/>`,
+      "rag-doc-assistant": `<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/><circle cx="18" cy="18" r="3" fill="currentColor" opacity="0.25"/>`,
       "pdf-viewer": `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`,
       "workflow": `<circle cx="6" cy="6" r="3"/><circle cx="18" cy="12" r="3"/><circle cx="6" cy="18" r="3"/><path d="M9 6h3a3 3 0 0 1 3 3M9 18h3a3 3 0 0 0 3-3"/>`,
       "pdf-target-size": `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>`,
