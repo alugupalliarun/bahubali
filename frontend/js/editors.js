@@ -1303,47 +1303,93 @@ window.Studios = {
       }
       const queued = kfEdits[curPage]?.[sp.span_id];
       const val = queued ? queued.new_text : sp.text;
+      const curFs = queued?.font_size ?? sp.font_size;
+      const curCol = queued?.color_hex || sp.color_hex || "#000000";
+      const curDx = Number(queued?.dx_pt || 0);
+      const curDy = Number(queued?.dy_pt || 0);
+      const curFb = queued?.fallback_font_key || "";
+      const allFonts = window._folioFontsLoaded || [];
+      const fontOpts = `<option value="">Keep original (${this._esc(sp.font_name)})</option>` + allFonts.map((f) => `<option value="${this._esc(f.key)}" ${curFb === f.key ? "selected" : ""}>${this._esc(f.name)} (${this._esc(f.category)})</option>`).join("");
       box.innerHTML = `
         <div class="kf-meta-row" style="margin-bottom:8px;">
           <span class="kf-chip">${this._esc(sp.font_name)}${sp.is_subset ? " (subset)" : ""}</span>
           ${sp.matched_font_name && sp.matched_font_name !== sp.font_name ? `<span class="kf-chip" title="Preview typeface matched locally">→ ${this._esc(sp.matched_font_name)}${sp.font_matched === false ? " (approx)" : ""}</span>` : ""}
-          <span class="kf-chip">${sp.effective_size || sp.font_size} pt${sp.effective_size && Math.abs(sp.effective_size - sp.font_size) > 0.2 ? ` (raw ${sp.font_size} pt)` : ""}</span>
+          <span class="kf-chip">${sp.effective_size || sp.font_size} pt</span>
           <span class="kf-chip"><span class="kf-swatch" style="background:${this._esc(sp.color_hex)};"></span>${this._esc(sp.color_hex)}</span>
-          ${sp.is_bold ? `<span class="kf-chip">Bold${sp.font_weight && sp.font_weight !== 700 ? ` (${sp.font_weight})` : ""}</span>` : ""}
+          ${sp.is_bold ? `<span class="kf-chip">Bold</span>` : ""}
           ${sp.is_italic ? `<span class="kf-chip">Italic</span>` : ""}
-          ${sp.rotation_deg ? `<span class="kf-chip">${sp.rotation_deg}°</span>` : ""}
-          ${sp.page_rotation ? `<span class="kf-chip">Page ${sp.page_rotation}°</span>` : ""}
-          ${sp.tc ? `<span class="kf-chip">Tc ${sp.tc}</span>` : ""}
-          ${sp.script ? `<span class="kf-chip" title="Auto-detected language/script">🌐 ${this._esc(sp.script)}</span>` : ""}
+          ${sp.script ? `<span class="kf-chip" title="Auto-detected script">🌐 ${this._esc(sp.script)}</span>` : ""}
         </div>
         <div class="field" style="margin-bottom:8px;">
           <label>Original</label>
-          <div style="font-size:.82rem;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--muted);">${this._esc(sp.text)}</div>
+          <div style="font-size:.8rem;padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--muted);">${this._esc(sp.text)}</div>
         </div>
         <div class="field" style="margin-bottom:8px;">
-          <label for="kfNewText">New text <small class="muted" style="font-weight:400;">(type or delete directly on the page or here; Enter = newline)</small></label>
+          <label for="kfNewText">New text <small class="muted" style="font-weight:400;">(edits directly on page; Enter = newline)</small></label>
           <textarea id="kfNewText" rows="2" style="resize:vertical;font-family:inherit;line-height:1.3;">${this._esc(val)}</textarea>
         </div>
+        <div class="field" style="margin-bottom:8px;">
+          <label for="kfFontOverride">Font family</label>
+          <select id="kfFontOverride" class="ribbon-select" style="width:100%;">${fontOpts}</select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+          <div class="field"><label for="kfSizeOverride">Size (pt)</label><input id="kfSizeOverride" type="number" min="4" max="144" step="0.5" value="${curFs}" /></div>
+          <div class="field"><label for="kfColorOverride">Color</label><input id="kfColorOverride" type="color" value="${/^#[0-9a-f]{6}$/i.test(curCol) ? curCol : "#000000"}" style="height:34px;padding:2px;" /></div>
+        </div>
+        <div class="field" style="margin-bottom:8px;">
+          <label>Move text position (pt)</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;">
+            <input id="kfDxOverride" type="number" step="1" value="${curDx}" title="Horizontal shift (+ right, - left)" />
+            <input id="kfDyOverride" type="number" step="1" value="${curDy}" title="Vertical shift (+ down, - up)" />
+          </div>
+          <div style="display:flex;gap:4px;margin-top:4px;">
+            <button type="button" class="tool-btn" data-kf-nudge="-4,0" title="Left 4pt">←</button>
+            <button type="button" class="tool-btn" data-kf-nudge="0,-4" title="Up 4pt">↑</button>
+            <button type="button" class="tool-btn" data-kf-nudge="0,4" title="Down 4pt">↓</button>
+            <button type="button" class="tool-btn" data-kf-nudge="4,0" title="Right 4pt">→</button>
+            <button type="button" class="tool-btn" data-kf-nudge="reset" style="margin-left:auto;">Reset pos</button>
+          </div>
+        </div>
         ${queued?.overflow_action ? `<div class="muted" style="font-size:.76rem;margin-bottom:6px;">Overflow mode: <strong>${this._esc(queued.overflow_action.replace(/_/g, " "))}</strong></div>` : ""}
-        ${queued?.fallback_font_key ? `<div class="muted" style="font-size:.76rem;margin-bottom:6px;">Font override: <strong>${this._esc(queued.fallback_font_key === "upload:custom" && kfUploadedFont ? kfUploadedFont.name : queued.fallback_font_key)}</strong></div>` : ""}
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-sm" id="kfStageBtn">Done</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="kfDeleteBtn" style="color:var(--redact);">Delete Text</button>
           <button type="button" class="btn btn-ghost btn-sm" id="kfRevertBtn">Revert</button>
         </div>
       `;
+      const ensureQueued = () => {
+        kfEdits[curPage] = kfEdits[curPage] || {};
+        if (!kfEdits[curPage][sp.span_id]) {
+          kfEdits[curPage][sp.span_id] = { span_id: sp.span_id, old_text: sp.text, new_text: inp.value };
+        }
+        return kfEdits[curPage][sp.span_id];
+      };
+      const syncInlineStyle = () => {
+        const inlineInp = root.querySelector(`.kf-inline-input[data-sid="${CSS.escape(sp.span_id)}"]`);
+        const q = kfEdits[curPage]?.[sp.span_id];
+        if (inlineInp && q) {
+          if (q.color_hex) inlineInp.style.color = q.color_hex;
+          if (q.font_size && kfCache[curPage]?.page_height) {
+            const imgEl = root.querySelector("#kfImg");
+            const sc = imgEl?.clientHeight ? imgEl.clientHeight / kfCache[curPage].page_height : 1;
+            inlineInp.style.fontSize = `${Math.max(6, q.font_size * sc)}px`;
+          }
+          if (typeof inlineInp._autoSize === "function") inlineInp._autoSize();
+        }
+      };
       const inp = box.querySelector("#kfNewText");
       let sideSnap = false;
       const commitFromSide = () => {
         if (!sideSnap) { pushKfUndo(); sideSnap = true; }
         const nt = inp.value;
         kfEdits[curPage] = kfEdits[curPage] || {};
-        if (nt === sp.text) {
+        const prev = kfEdits[curPage][sp.span_id] || {};
+        const hasStyle = prev.fallback_font_key || prev.font_size !== undefined || prev.color_hex || prev.dx_pt || prev.dy_pt;
+        if (nt === sp.text && !hasStyle) {
           delete kfEdits[curPage][sp.span_id];
         } else {
-          const prev = kfEdits[curPage][sp.span_id] || {};
           kfEdits[curPage][sp.span_id] = { ...prev, span_id: sp.span_id, old_text: sp.text, new_text: nt };
         }
-        // Keep inline on-page textarea perfectly synced in value, width, height & font without stealing focus
         const inlineInp = root.querySelector(`.kf-inline-input[data-sid="${CSS.escape(sp.span_id)}"]`);
         if (inlineInp) {
           if (inlineInp.value !== nt) inlineInp.value = nt;
@@ -1354,6 +1400,57 @@ window.Studios = {
         scheduleLiveCheck();
       };
       inp.addEventListener("input", commitFromSide);
+      box.querySelector("#kfFontOverride")?.addEventListener("change", (e) => {
+        pushKfUndo();
+        const q = ensureQueued();
+        q.fallback_font_key = e.target.value || undefined;
+        renderKfEditList();
+        scheduleLiveCheck();
+      });
+      box.querySelector("#kfSizeOverride")?.addEventListener("change", (e) => {
+        pushKfUndo();
+        const q = ensureQueued();
+        const v = parseFloat(e.target.value);
+        if (v >= 4 && v <= 144) q.font_size = v;
+        syncInlineStyle();
+        renderKfEditList();
+        scheduleLiveCheck();
+      });
+      box.querySelector("#kfColorOverride")?.addEventListener("input", (e) => {
+        const q = ensureQueued();
+        q.color_hex = e.target.value;
+        syncInlineStyle();
+        renderKfEditList();
+      });
+      box.querySelector("#kfDxOverride")?.addEventListener("change", (e) => {
+        pushKfUndo(); ensureQueued().dx_pt = parseFloat(e.target.value) || 0; renderKfEditList();
+      });
+      box.querySelector("#kfDyOverride")?.addEventListener("change", (e) => {
+        pushKfUndo(); ensureQueued().dy_pt = parseFloat(e.target.value) || 0; renderKfEditList();
+      });
+      box.querySelectorAll("[data-kf-nudge]").forEach((nb) => nb.addEventListener("click", () => {
+        pushKfUndo();
+        const q = ensureQueued();
+        if (nb.dataset.kfNudge === "reset") { q.dx_pt = 0; q.dy_pt = 0; }
+        else {
+          const [ndx, ndy] = nb.dataset.kfNudge.split(",").map(Number);
+          q.dx_pt = Math.round(((q.dx_pt || 0) + ndx) * 10) / 10;
+          q.dy_pt = Math.round(((q.dy_pt || 0) + ndy) * 10) / 10;
+        }
+        renderKfInspector();
+        renderKfEditList();
+      }));
+      box.querySelector("#kfDeleteBtn")?.addEventListener("click", () => {
+        pushKfUndo();
+        const q = ensureQueued();
+        q.new_text = "";
+        kfSelectedId = null;
+        renderKfOverlay(false);
+        renderKfEditList();
+        renderKfInspector();
+        scheduleLiveCheck();
+        app.toast("Text marked for deletion — click Apply changes › to save.", "info");
+      });
       inp.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
           e.preventDefault(); kfUndo(); return;
@@ -1478,7 +1575,6 @@ window.Studios = {
       layer.classList.toggle("show-guides", showGuides);
       if (!meta || meta.is_scanned) { layer.innerHTML = ""; return; }
       const pageEd = kfEdits[curPage] || {};
-      // Use untransformed CSS dimensions so Sejda zoom never double-scales font sizes
       const stageW = img.clientWidth || img.parentElement?.clientWidth || 0;
       const stageH = img.clientHeight || 0;
       const pxScale = meta.page_height > 0 && stageH > 0
@@ -1492,15 +1588,17 @@ window.Studios = {
         const ed = pageEd[sp.span_id];
         const wPct = Math.max(1.4, b.x1 - b.x0);
         const hPct = Math.max(1.4, b.y1 - b.y0);
-        const effPt = sp.effective_size || sp.font_size;
+        const effPt = (ed && ed.font_size) ? Number(ed.font_size) : (sp.effective_size || sp.font_size);
         const fsPx = Math.max(6, effPt * pxScale);
         const ff = guessCssFont(sp.font_name, ed ? ed.new_text : sp.text, sp.auto_css_family || "");
+        const dispColor = (ed && ed.color_hex) ? ed.color_hex : (sp.color_hex || "#000000");
         const fw = String(sp.font_weight || (sp.is_bold ? 700 : 400));
         const fst = sp.is_italic ? "italic" : "normal";
         const lsPx = sp.tc ? `${(sp.tc * pxScale).toFixed(2)}px` : "normal";
         const wsPx = sp.tw ? `${(sp.tw * pxScale).toFixed(2)}px` : "normal";
         const tzScale = sp.tz && Math.abs(sp.tz - 100) > 1 ? sp.tz / 100 : 1;
         const transforms = [];
+        if (ed && (ed.dx_pt || ed.dy_pt)) transforms.push(`translate(${((ed.dx_pt || 0) * pxScale).toFixed(1)}px, ${((ed.dy_pt || 0) * pxScale).toFixed(1)}px)`);
         if (sp.rotation_deg) transforms.push(`rotate(${-sp.rotation_deg}deg)`);
         if (tzScale !== 1) transforms.push(`scaleX(${tzScale.toFixed(3)})`);
 
@@ -1526,7 +1624,7 @@ window.Studios = {
           inp.style.letterSpacing = lsPx;
           inp.style.wordSpacing = wsPx;
           inp.style.lineHeight = "1.02";
-          inp.style.color = sp.color_hex || "#000000";
+          inp.style.color = dispColor;
           inp.style.background = bgCol;
           if (transforms.length) {
             inp.style.transformOrigin = "left bottom";
@@ -1601,6 +1699,24 @@ window.Studios = {
           return;
         }
 
+        // Delete confirmation visually: show subtle strikethrough slot instead of invisible div
+        if (ed && ed.new_text === "") {
+          const bgCol = samplePageBg(Math.max(0.2, b.x0 - 0.3), b.y0 + hPct * 0.5);
+          const delDiv = document.createElement("div");
+          delDiv.className = "kf-inline-edited";
+          delDiv.dataset.sid = sp.span_id;
+          delDiv.textContent = " ";
+          delDiv.title = `Deleted: "${sp.text}" (click to restore/edit)`;
+          delDiv.style.left = `${b.x0}%`;
+          delDiv.style.top = `${b.y0}%`;
+          delDiv.style.width = `${wPct}%`;
+          delDiv.style.height = `${hPct}%`;
+          delDiv.style.background = bgCol;
+          delDiv.style.outline = "1px dashed rgba(220,38,38,0.65)";
+          delDiv.addEventListener("click", (e) => { e.stopPropagation(); activateSpan(sp.span_id, true); });
+          layer.appendChild(delDiv);
+          return;
+        }
         // Edited (inactive) line -> render the new wording SEAMLESSLY right on the page!
         if (ed) {
           const bgCol = samplePageBg(Math.max(0.2, b.x0 - 0.3), b.y0 + hPct * 0.5);
@@ -1619,7 +1735,7 @@ window.Studios = {
           div.style.fontStyle = fst;
           div.style.letterSpacing = lsPx;
           div.style.wordSpacing = wsPx;
-          div.style.color = sp.color_hex || "#000000";
+          div.style.color = dispColor;
           div.style.background = bgCol;
           div.style.display = "block";
           div.style.whiteSpace = "pre-wrap";
@@ -1762,9 +1878,22 @@ window.Studios = {
     });
 
     // Unified Apply changes › (chains multi-page stream edits + overlay ops into ONE genuine PDF!)
-    root.querySelector("#wdSavePdf").addEventListener("click", async () => {
+    const savePdfBtn = root.querySelector("#wdSavePdf");
+    let saveBusy = false;
+    savePdfBtn.addEventListener("click", async () => {
+      if (saveBusy) return;
+      saveBusy = true;
+      savePdfBtn.disabled = true;
+      const origSaveLbl = savePdfBtn.textContent;
+      savePdfBtn.textContent = "Saving…";
       const status = root.querySelector("#edStatus");
-      status.innerHTML = `<div class="muted" style="margin-top:12px;">Applying changes…</div>`;
+      status.innerHTML = `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill is-working" id="edSaveBar" style="width:8%"></div></div><div class="progress-meta"><span id="edSaveMsg">Applying edits to PDF…</span><span id="edSavePct">8%</span></div></div>`;
+      const setSaveProg = (pct, msg) => {
+        const b = root.querySelector("#edSaveBar"), m = root.querySelector("#edSaveMsg"), p = root.querySelector("#edSavePct");
+        if (b) { b.style.width = `${pct}%`; b.classList.toggle("is-working", pct > 0 && pct < 100); }
+        if (m) m.textContent = msg;
+        if (p) p.textContent = `${pct}%`;
+      };
       try {
         let res;
         if (activeTab === "document") {
@@ -1773,7 +1902,7 @@ window.Studios = {
           fd.append("file", file);
           fd.append("mode", "document");
           fd.append("full_html", fullDocHtmlCache);
-          res = await window.FolioAPI.postForm("/api/pdf/save-word-edit", fd);
+          res = await window.FolioAPI.postForm("/api/pdf/save-word-edit", fd, setSaveProg);
         } else if (activeTab === "direct" && !keepFormat) {
           stashCurrentDirectEdit();
           const edits = Object.values(editedPages);
@@ -1793,7 +1922,7 @@ window.Studios = {
           fd.append("file", file);
           fd.append("mode", "direct");
           fd.append("page_edits", JSON.stringify(edits));
-          res = await window.FolioAPI.postForm("/api/pdf/save-word-edit", fd);
+          res = await window.FolioAPI.postForm("/api/pdf/save-word-edit", fd, setSaveProg);
         } else {
           // Collect queued in-place text edits across ALL pages + all Sejda overlay ops
           const byPage = {};
@@ -1849,7 +1978,7 @@ window.Studios = {
             const fd2 = new FormData();
             fd2.append("file", workingFile);
             fd2.append("operations", JSON.stringify(ops));
-            res = await window.FolioAPI.postForm("/api/pdf/edit", fd2);
+            res = await window.FolioAPI.postForm("/api/pdf/edit", fd2, setSaveProg);
           }
 
           app.renderServerResult(status, res, "Edited PDF");
@@ -1859,13 +1988,19 @@ window.Studios = {
             pv.innerHTML = `<div class="muted" style="font-size:.8rem;font-weight:600;margin-bottom:8px;">Preview of Saved Page ${curPage} (actual output PDF)</div><img src="/api/pdf/page/${res.job_id}/${curPage}?dpi=130" style="max-width:100%;box-shadow:var(--shadow-md);background:#fff;border-radius:4px;" alt="Saved PDF preview" />`;
             status.appendChild(pv);
           }
+          status.scrollIntoView({ behavior: "smooth", block: "nearest" });
           app.addRecent(res.filename, "Edit PDF", res.size_bytes, res.download_url, res.job_id, false);
           return;
         }
         app.renderServerResult(status, res, "Edited PDF");
+        status.scrollIntoView({ behavior: "smooth", block: "nearest" });
         app.addRecent(res.filename, "Edit PDF", res.size_bytes, res.download_url, res.job_id, false);
       } catch (err) {
         status.innerHTML = `<div class="error-card">${this._esc(err.message)}</div>`;
+      } finally {
+        saveBusy = false;
+        savePdfBtn.disabled = false;
+        savePdfBtn.textContent = origSaveLbl;
       }
     });
 

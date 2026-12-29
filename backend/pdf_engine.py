@@ -1511,11 +1511,32 @@ def apply_edit_operations(
                 raw_txt = str(op.get("text", "")).strip()
                 if not raw_txt:
                     continue
-                txt = _safe_pdf_text(raw_txt, font)
+                needs_unicode = any(ord(ch) > 255 for ch in raw_txt)
+                req_font_key = str(op.get("font_key") or "").strip()
+                use_fontname = font
+                txt = raw_txt
+                if needs_unicode or req_font_key:
+                    from backend.fonts import detect_script_and_font, get_font_file_path
+                    fk = req_font_key or detect_script_and_font(raw_txt)["font_key"]
+                    fpath = get_font_file_path(fk) or get_font_file_path("nirmala") or get_font_file_path("inter")
+                    if fpath is not None and fpath.exists():
+                        alias = f"uadd_{fk}_{applied}"
+                        try:
+                            p.insert_font(fontname=alias, fontfile=str(fpath))
+                            use_fontname = alias
+                        except Exception:
+                            txt = _safe_pdf_text(raw_txt, font)
+                    else:
+                        txt = _safe_pdf_text(raw_txt, font)
+                else:
+                    txt = _safe_pdf_text(raw_txt, font)
                 txt_lines = txt.splitlines()
                 line_h = fs * 1.28
                 if op.get("bg"):
-                    max_lw = max(pymupdf.get_text_length(ln, fontname=font, fontsize=fs) for ln in txt_lines)
+                    try:
+                        max_lw = max(pymupdf.get_text_length(ln, fontname=font, fontsize=fs) for ln in txt_lines)
+                    except Exception:
+                        max_lw = max(len(ln) * fs * 0.52 for ln in txt_lines)
                     bg_rect = pymupdf.Rect(x - 3, y - fs, x + max_lw + 6, y + (len(txt_lines) - 1) * line_h + 4)
                     p.draw_rect(bg_rect, fill=_hex_to_rgb01(op["bg"]), color=None, fill_opacity=opacity)
                 for lidx, ln in enumerate(txt_lines):
@@ -1523,7 +1544,7 @@ def apply_edit_operations(
                         pymupdf.Point(x, y + lidx * line_h),
                         ln,
                         fontsize=fs,
-                        fontname=font,
+                        fontname=use_fontname,
                         color=col,
                         fill_opacity=opacity,
                     )

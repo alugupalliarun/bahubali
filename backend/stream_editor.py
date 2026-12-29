@@ -1088,11 +1088,22 @@ def apply_stream_edits(
             longest_line = max(new_lines, key=len) if new_lines else ""
             overflow_action = ed.get("overflow_action")
             fb_key = ed.get("fallback_font_key") or None
+            req_fs = ed.get("font_size")
+            req_color = ed.get("color_hex") or None
+            dx_pt = float(ed.get("dx_pt") or 0.0)
+            dy_pt = float(ed.get("dy_pt") or 0.0)
             if sid not in span_map:
                 warnings.append({"span_id": sid, "status": "span_not_found", "message": f"Text span '{sid}' not found on page {page_num}."})
                 continue
             sp = span_map[sid]
-            if new_text == sp.raw_text:
+            has_style_or_move = (
+                bool(fb_key)
+                or (req_fs is not None and abs(float(req_fs) - sp.font_size) > 0.05)
+                or (req_color is not None and str(req_color).upper() != sp.color_hex.upper())
+                or abs(dx_pt) > 0.1
+                or abs(dy_pt) > 0.1
+            )
+            if new_text == sp.raw_text and not has_style_or_move:
                 continue
             fi = fonts.get(sp.font_res)
             if not fi:
@@ -1167,28 +1178,41 @@ def apply_stream_edits(
             orig_w_pt = sp.width_pt
             avail_w_pt = _estimate_available_width_pt(sp, visible_spans, page)
 
-            use_tc, use_fs = sp.tc, sp.font_size
-            overflow_limit = max(orig_w_pt * 1.02, min(avail_w_pt, orig_w_pt + 2.0))
-            if new_w_pt > orig_w_pt + 1.0 and new_w_pt > overflow_limit and not overflow_action:
+            use_tc, use_fs = sp.tc, (max(4.0, min(144.0, float(req_fs))) if req_fs is not None else sp.font_size)
+            # Recompute width if user changed font size explicitly
+            if abs(use_fs - sp.font_size) > 0.05:
+                if ext_font_path is not None:
+                    new_w_ts = _measure_replacement_font_width(ext_font_path, longest_line, use_fs, sp.tc, sp.tw, sp.tz)
+                else:
+                    new_w_ts = fi.text_width_1000(new_codes, tc=sp.tc, tw=sp.tw, fs=use_fs, tz=sp.tz)
+                new_w_pt = new_w_ts * scale_x
+            # Allow text to expand naturally into genuinely empty space up to the next span or page margin!
+            overflow_limit = max(orig_w_pt * 1.05, avail_w_pt)
+            if new_w_pt > orig_w_pt + 2.0 and new_w_pt > overflow_limit and not overflow_action:
                 excess_ts = (new_w_pt - orig_w_pt) / max(0.01, scale_x * (sp.tz / 100.0))
                 suggested_tc = sp.tc - (excess_ts / max(1, len(longest_line)))
-                suggested_size = sp.font_size * (orig_w_pt / max(1.0, new_w_pt))
+                suggested_size = use_fs * (overflow_limit / max(1.0, new_w_pt))
                 warnings.append({
                     "span_id": sid, "status": "overflow",
                     "orig_width_pt": round(orig_w_pt, 2), "new_width_pt": round(new_w_pt, 2), "available_width_pt": round(avail_w_pt, 2),
                     "suggested_tc": round(suggested_tc, 3), "suggested_size": round(max(4.0, suggested_size), 2),
-                    "message": f"New text is wider ({new_w_pt:.1f} pt vs {orig_w_pt:.1f} pt; {avail_w_pt:.1f} pt available). Choose to reduce letter spacing ({suggested_tc:.2f} pt), reduce font size ({suggested_size:.1f} pt), or allow overflow.",
+                    "message": f"New text ({new_w_pt:.1f} pt) exceeds available space ({avail_w_pt:.1f} pt) and may collide with neighboring content or page edge. Choose to reduce spacing ({suggested_tc:.2f} pt), reduce size ({suggested_size:.1f} pt), or allow overflow.",
                     "choices": ["reduce_spacing", "reduce_size", "allow_overflow"],
                 })
                 continue
 
             if overflow_action == "reduce_spacing" and len(longest_line) > 0:
-                excess_ts = (new_w_pt - orig_w_pt) / max(0.01, scale_x * (sp.tz / 100.0))
+                excess_ts = (new_w_pt - overflow_limit) / max(0.01, scale_x * (sp.tz / 100.0))
                 use_tc = sp.tc - (excess_ts / max(1, len(longest_line)))
             elif overflow_action == "reduce_size" and new_w_pt > 0:
-                use_fs = max(4.0, sp.font_size * (orig_w_pt / new_w_pt))
+                use_fs = max(4.0, use_fs * (overflow_limit / new_w_pt))
 
-            plan.append({"span": sp, "font_info": fi, "encoded_raw": encoded_raw, "encoded_lines": encoded_lines, "use_hex": use_hex, "ext_font_path": ext_font_path, "use_tc": use_tc, "use_fs": use_fs, "orig_width_pt": orig_w_pt, "new_width_pt": round(new_w_pt, 2), "overflow_action": overflow_action})
+            plan.append({
+                "span": sp, "font_info": fi, "encoded_raw": encoded_raw, "encoded_lines": encoded_lines,
+                "use_hex": use_hex, "ext_font_path": ext_font_path, "use_tc": use_tc, "use_fs": use_fs,
+                "use_color": req_color, "dx_pt": dx_pt, "dy_pt": dy_pt,
+                "orig_width_pt": orig_w_pt, "new_width_pt": round(new_w_pt, 2), "overflow_action": overflow_action,
+            })
 
         if warnings or dry_run or not plan:
             doc.close()
@@ -1232,6 +1256,20 @@ def apply_stream_edits(
                 if abs(item["use_tc"] - sp.tc) > 1e-4:
                     prefix.extend(f"{item['use_tc']:g} Tc ".encode("ascii"))
                     suffix.extend(f" {sp.tc:g} Tc".encode("ascii"))
+                # Optional RGB color override (restores original color afterward so neighbors stay untouched)
+                ucol = item.get("use_color")
+                if ucol and re.match(r"^#[0-9A-Fa-f]{6}$", str(ucol)):
+                    nr, ng, nb = int(ucol[1:3], 16) / 255.0, int(ucol[3:5], 16) / 255.0, int(ucol[5:7], 16) / 255.0
+                    oc = sp.color_hex if re.match(r"^#[0-9A-Fa-f]{6}$", sp.color_hex or "") else "#000000"
+                    or_, og_, ob_ = int(oc[1:3], 16) / 255.0, int(oc[3:5], 16) / 255.0, int(oc[5:7], 16) / 255.0
+                    prefix.extend(f"{nr:.3f} {ng:.3f} {nb:.3f} rg ".encode("ascii"))
+                    suffix.extend(f" {or_:.3f} {og_:.3f} {ob_:.3f} rg".encode("ascii"))
+                # Optional move offset (dx_pt right, dy_pt down in viewer -> -dy in PDF user space)
+                dx_m = float(item.get("dx_pt") or 0.0)
+                dy_m = float(item.get("dy_pt") or 0.0)
+                if abs(dx_m) > 0.1 or abs(dy_m) > 0.1:
+                    prefix.extend(f"{dx_m:g} {-dy_m:g} Td ".encode("ascii"))
+                    suffix.extend(f" {-dx_m:g} {dy_m:g} Td".encode("ascii"))
 
                 if len(enc_lines) <= 1:
                     encoded_bytes = _encode_pdf_hex(enc_lines[0]) if item["use_hex"] else _encode_pdf_literal(enc_lines[0])
